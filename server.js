@@ -8,11 +8,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const DATA_FILE = path.join(DATA_DIR, 'data.json');
+const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
 const PORT = Number(process.env.PORT || 8090);
 const HOST = process.env.HOST || '0.0.0.0';
 
 const BASIC_USER = process.env.BASIC_AUTH_USER || '';
 const BASIC_PASS = process.env.BASIC_AUTH_PASS || '';
+const SESSION_COOKIE = 'subs_session';
+const SESSION_TTL_SEC = 60 * 60 * 24 * 30; // 30 days
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -31,14 +34,49 @@ let S = {
   subscriptions: [],
 };
 
+let AUTH = {
+  secret: '',
+  users: [],
+};
+
 /* ------------------------------------------------------------------ */
 /* storage                                                             */
 /* ------------------------------------------------------------------ */
 
 let writeChain = Promise.resolve();
+let authWriteChain = Promise.resolve();
+
+async function loadAuth() {
+  try {
+    const parsed = JSON.parse(await fsp.readFile(AUTH_FILE, 'utf8'));
+    AUTH = {
+      secret: typeof parsed?.secret === 'string' && parsed.secret.length >= 32
+        ? parsed.secret
+        : crypto.randomBytes(32).toString('hex'),
+      users: Array.isArray(parsed?.users) ? parsed.users : [],
+    };
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error('Could not read auth file:', err.message);
+    AUTH = { secret: crypto.randomBytes(32).toString('hex'), users: [] };
+    await saveAuth();
+  }
+}
+
+function saveAuth() {
+  const json = JSON.stringify(AUTH, null, 2);
+  authWriteChain = authWriteChain
+    .then(async () => {
+      const tmp = `${AUTH_FILE}.tmp`;
+      await fsp.writeFile(tmp, json, 'utf8');
+      await fsp.rename(tmp, AUTH_FILE);
+    })
+    .catch((err) => console.error('Could not write auth file:', err.message));
+  return authWriteChain;
+}
 
 async function load() {
   await fsp.mkdir(DATA_DIR, { recursive: true });
+  await loadAuth();
   try {
     const parsed = JSON.parse(await fsp.readFile(DATA_FILE, 'utf8'));
     S = {
@@ -128,14 +166,88 @@ function normalizeSub(input, existing = null, keepId = false) {
 /* http helpers                                                        */
 /* ------------------------------------------------------------------ */
 
-function sendJson(res, status, payload) {
+function sendJson(res, status, payload, extraHeaders = {}) {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
     'content-length': Buffer.byteLength(body),
+    ...extraHeaders,
   });
   res.end(body);
+}
+
+/* ------------------------------------------------------------------ */
+/* auth helpers                                                        */
+/* ------------------------------------------------------------------ */
+
+function hashPassword(password, salt) {
+  return crypto.scryptSync(password, salt, 64).toString('hex');
+}
+
+function verifyPassword(password, user) {
+  const actual = Buffer.from(hashPassword(password, user.salt), 'hex');
+  const expected = Buffer.from(user.hash, 'hex');
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+function parseCookies(req) {
+  const header = req.headers.cookie || '';
+  const out = {};
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) out[key] = decodeURIComponent(val);
+  }
+  return out;
+}
+
+function signSession(user) {
+  const payload = Buffer.from(
+    JSON.stringify({
+      uid: user.id,
+      username: user.username,
+      exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC,
+    }),
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', AUTH.secret).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function getSessionUser(req) {
+  const token = parseCookies(req)[SESSION_COOKIE];
+  if (!token || typeof token !== 'string') return null;
+  const dot = token.indexOf('.');
+  if (dot === -1) return null;
+  const payload = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expectedSig = crypto.createHmac('sha256', AUTH.secret).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data?.uid || !data?.exp || data.exp < Math.floor(Date.now() / 1000)) return null;
+    const user = AUTH.users.find((u) => u.id === data.uid);
+    return user ? { id: user.id, username: user.username } : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildSessionCookie(req, value, maxAge = SESSION_TTL_SEC) {
+  const isSecure = req.headers['x-forwarded-proto'] === 'https' || Boolean(req.socket?.encrypted);
+  const parts = [
+    `${SESSION_COOKIE}=${encodeURIComponent(value)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAge}`,
+  ];
+  if (isSecure) parts.push('Secure');
+  return parts.join('; ');
 }
 
 async function readJson(req, limit = 1024 * 1024) {
@@ -166,7 +278,7 @@ const MIME = {
 };
 
 async function serveStatic(res, pathname) {
-  let rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  let rel = pathname === '/' || pathname === '/login' ? 'index.html' : pathname.replace(/^\/+/, '');
   if (rel.endsWith('/')) rel += 'index.html';
   const file = path.resolve(PUBLIC_DIR, rel);
   if (!file.startsWith(PUBLIC_DIR + path.sep)) throw new HttpError(403, 'Forbidden');
@@ -206,11 +318,88 @@ function isAuthorized(req) {
 /* api                                                                 */
 /* ------------------------------------------------------------------ */
 
+async function handleAuthApi(req, res, action, method) {
+  if (action === 'me' && method === 'GET') {
+    const user = getSessionUser(req);
+    return sendJson(res, 200, {
+      authenticated: Boolean(user),
+      hasUsers: AUTH.users.length > 0,
+      user,
+    });
+  }
+
+  if (action === 'register' && method === 'POST') {
+    const body = await readJson(req);
+    const username = str(body?.username, 80);
+    const password = typeof body?.password === 'string' ? body.password : '';
+    if (username.length < 2) throw new HttpError(400, 'Enter an email or username (at least 2 characters)');
+    if (password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
+    if (password.length > 128) throw new HttpError(400, 'Password is too long');
+
+    const exists = AUTH.users.some((u) => u.username.toLowerCase() === username.toLowerCase());
+    if (exists) throw new HttpError(409, 'An account with that email or username already exists');
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const user = {
+      id: uid(),
+      username,
+      salt,
+      hash: hashPassword(password, salt),
+      createdAt: new Date().toISOString(),
+    };
+    AUTH.users.push(user);
+    await saveAuth();
+
+    const token = signSession(user);
+    return sendJson(
+      res,
+      201,
+      { authenticated: true, hasUsers: true, user: { id: user.id, username: user.username } },
+      { 'set-cookie': buildSessionCookie(req, token) },
+    );
+  }
+
+  if (action === 'login' && method === 'POST') {
+    const body = await readJson(req);
+    const username = str(body?.username, 80);
+    const password = typeof body?.password === 'string' ? body.password : '';
+    const user = AUTH.users.find((u) => u.username.toLowerCase() === username.toLowerCase());
+    if (!user || !verifyPassword(password, user)) {
+      throw new HttpError(401, 'Invalid email/username or password');
+    }
+
+    const token = signSession(user);
+    return sendJson(
+      res,
+      200,
+      { authenticated: true, hasUsers: true, user: { id: user.id, username: user.username } },
+      { 'set-cookie': buildSessionCookie(req, token) },
+    );
+  }
+
+  if (action === 'logout' && method === 'POST') {
+    return sendJson(
+      res,
+      200,
+      { ok: true },
+      { 'set-cookie': buildSessionCookie(req, '', 0) },
+    );
+  }
+
+  throw new HttpError(404, 'Not found');
+}
+
 async function handleApi(req, res, url, pathname) {
   const parts = pathname.split('/').filter(Boolean);
   const resource = parts[1] || '';
   const id = parts[2] || '';
   const method = req.method || 'GET';
+
+  if (resource === 'auth') return handleAuthApi(req, res, id, method);
+
+  if (!getSessionUser(req)) {
+    throw new HttpError(401, 'Authentication required');
+  }
 
   if (resource === 'state' && method === 'GET') return sendJson(res, 200, S);
 

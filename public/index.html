@@ -5,15 +5,51 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Subscriptions</title>
-<link rel="icon" type="image/png" href="/cat.png">
-<link rel="apple-touch-icon" href="/cat.png">
-<link rel="stylesheet" href="/styles.css?v=4">
+<link rel="icon" type="image/svg+xml" href="/wallet.svg">
+<link rel="apple-touch-icon" href="/wallet.svg">
+<link rel="stylesheet" href="/styles.css?v=5">
 </head>
 <body>
 
+<section id="authView" class="auth-shell" hidden>
+  <div class="auth-card">
+    <div class="auth-brand">
+      <img class="brand-mark" src="/wallet.svg" alt="" width="44" height="44">
+      <span class="auth-wordmark">Subscriptions</span>
+    </div>
+
+    <div class="auth-head">
+      <h1 id="authTitle">Sign in</h1>
+      <p id="authSubtitle" class="muted">Enter your credentials to view your recurring spend.</p>
+    </div>
+
+    <form id="authForm" class="auth-form" novalidate>
+      <div class="field">
+        <label for="authUsername">Email or username</label>
+        <input id="authUsername" name="username" type="text" autocomplete="username" placeholder="you@example.com" maxlength="80" required>
+      </div>
+
+      <div class="field">
+        <label for="authPassword">Password</label>
+        <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="••••••••" maxlength="128" required>
+      </div>
+
+      <p id="authError" class="auth-error" role="alert" hidden></p>
+
+      <button type="submit" id="authSubmit" class="btn primary auth-submit">Sign in</button>
+    </form>
+
+    <div class="auth-switch">
+      <span id="authSwitchText" class="muted small">Don’t have an account?</span>
+      <button type="button" id="authSwitchBtn" class="auth-link">Create one</button>
+    </div>
+  </div>
+</section>
+
+<div id="appView" hidden>
 <header class="topbar">
   <div class="brand">
-    <img class="brand-mark" src="/cat.png" alt="" width="46" height="46">
+    <img class="brand-mark" src="/wallet.svg" alt="" width="44" height="44">
     <div>
       <h1>Subscriptions</h1>
       <p id="brandSub">Getting things ready…</p>
@@ -26,6 +62,13 @@
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
         <circle cx="12" cy="12" r="3"></circle>
         <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+    <button id="signOutBtn" class="btn icon" title="Sign out" aria-label="Sign out">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+        <polyline points="16 17 21 12 16 7"></polyline>
+        <line x1="21" y1="12" x2="9" y2="12"></line>
       </svg>
     </button>
   </div>
@@ -114,10 +157,7 @@
     </aside>
   </div>
 </main>
-
-<footer class="foot">
-  <span>Everything is stored on your own server.</span>
-</footer>
+</div>
 
 <!-- add / edit subscription -->
 <dialog id="subDialog">
@@ -133,11 +173,9 @@
     </div>
 
     <div class="dialog-body">
-      <div class="presets" id="presets"></div>
-
       <div class="field">
         <label for="subName">Name</label>
-        <input id="subName" maxlength="80" placeholder="YouTube Premium" autocomplete="off" required>
+        <input id="subName" maxlength="80" placeholder="Spotify, iCloud+, Netflix…" autocomplete="off" required>
       </div>
 
       <div class="row2">
@@ -268,6 +306,16 @@
       </div>
       <span class="hint">Importing replaces everything currently stored.</span>
     </div>
+
+    <div class="divider"></div>
+
+    <div class="field">
+      <label>Account</label>
+      <div class="account-row">
+        <span id="accountUser" class="account-user">—</span>
+        <button type="button" class="btn sm" id="settingsSignOutBtn">Sign out</button>
+      </div>
+    </div>
   </div>
 
   <div class="dialog-foot">
@@ -278,6 +326,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="/app.js?v=4" type="module"></script>
+<script src="/app.js?v=5" type="module"></script>
 </body>
 </html>

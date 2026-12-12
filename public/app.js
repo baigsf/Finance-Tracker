@@ -1,17 +1,3 @@
-const PRESETS = [
-  { name: 'YouTube Premium', color: '#ff0033', category: 'Entertainment' },
-  { name: 'Proton', color: '#6d4aff', category: 'Privacy' },
-  { name: 'T3 Chat', color: '#8b5cf6', category: 'AI' },
-  { name: 'Obsidian', color: '#7c3aed', category: 'Productivity' },
-  { name: 'NextDNS', color: '#00c2a8', category: 'Privacy' },
-  { name: 'iCloud+', color: '#3693f3', category: 'Storage' },
-  { name: 'Cloudflare', color: '#f6821f', category: 'Domains' },
-  { name: 'Netflix', color: '#e50914', category: 'Entertainment' },
-  { name: 'Spotify', color: '#1db954', category: 'Music' },
-  { name: 'GitHub', color: '#6e7681', category: 'Productivity' },
-  { name: '1Password', color: '#3b66f5', category: 'Privacy' },
-];
-
 const CURRENCIES = [
   'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'CHF', 'JPY', 'INR',
   'SGD', 'HKD', 'SEK', 'NOK', 'DKK', 'PLN', 'BRL', 'MXN', 'ZAR',
@@ -21,6 +7,8 @@ let S = { settings: { currency: 'USD' }, cards: [], subscriptions: [] };
 let view = { q: '', cycle: 'all', card: 'all', sort: 'renewal' };
 let editingSubId = null;
 let fmt = makeFormatter('USD');
+let currentUser = null;
+let authMode = 'login';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -137,6 +125,10 @@ async function api(method, path, body) {
     data = await response.json();
   } catch {
     /* empty body */
+  }
+  if (response.status === 401 && !path.startsWith('/api/auth/')) {
+    currentUser = null;
+    showAuth('login');
   }
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
@@ -601,14 +593,108 @@ async function changeCurrency(event) {
 }
 
 /* ------------------------------------------------------------------ */
-/* wiring                                                              */
+/* auth                                                                */
 /* ------------------------------------------------------------------ */
 
-function renderPresets() {
-  $('#presets').innerHTML = PRESETS.map((preset, index) =>
-    `<button type="button" class="preset" data-preset="${index}"><span class="preset-dot" style="background:${esc(preset.color)}"></span><span>${esc(preset.name)}</span></button>`,
-  ).join('');
+function showAuthError(message) {
+  const el = $('#authError');
+  if (!message) {
+    el.textContent = '';
+    el.hidden = true;
+    return;
+  }
+  el.textContent = message;
+  el.hidden = false;
 }
+
+function setAuthMode(mode) {
+  authMode = mode === 'register' ? 'register' : 'login';
+  const isRegister = authMode === 'register';
+
+  $('#authTitle').textContent = isRegister ? 'Create account' : 'Sign in';
+  $('#authSubtitle').textContent = isRegister
+    ? 'Set up your account to keep your subscriptions private.'
+    : 'Enter your credentials to view your recurring spend.';
+  $('#authSubmit').textContent = isRegister ? 'Create account' : 'Sign in';
+  $('#authPassword').autocomplete = isRegister ? 'new-password' : 'current-password';
+  $('#authSwitchText').textContent = isRegister
+    ? 'Already have an account?'
+    : 'Don’t have an account?';
+  $('#authSwitchBtn').textContent = isRegister ? 'Sign in' : 'Create one';
+  showAuthError('');
+}
+
+function showAuth(mode = 'login') {
+  closeDialogs();
+  $('#appView').hidden = true;
+  $('#authView').hidden = false;
+  $('#authForm').reset();
+  setAuthMode(mode);
+  requestAnimationFrame(() => $('#authUsername').focus());
+}
+
+async function showApp(user) {
+  currentUser = user;
+  $('#accountUser').textContent = user?.username || '—';
+  $('#authView').hidden = true;
+  $('#appView').hidden = false;
+
+  try {
+    S = await api('GET', '/api/state');
+    fmt = makeFormatter(S.settings.currency);
+    render();
+  } catch (err) {
+    console.error(err);
+    $('#brandSub').textContent = 'Could not load your data';
+    toast(err.message || 'Could not load subscriptions');
+  }
+}
+
+async function handleAuthSubmit(event) {
+  event.preventDefault();
+  showAuthError('');
+
+  const username = $('#authUsername').value.trim();
+  const password = $('#authPassword').value;
+
+  if (username.length < 2) {
+    showAuthError('Enter an email or username (at least 2 characters).');
+    $('#authUsername').focus();
+    return;
+  }
+  if (password.length < 6) {
+    showAuthError('Password must be at least 6 characters.');
+    $('#authPassword').focus();
+    return;
+  }
+
+  const submitBtn = $('#authSubmit');
+  submitBtn.disabled = true;
+  try {
+    const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+    const result = await api('POST', endpoint, { username, password });
+    await showApp(result.user);
+    toast(authMode === 'register' ? 'Account created' : 'Welcome back');
+  } catch (err) {
+    showAuthError(err.message || 'Authentication failed');
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
+async function signOut() {
+  await run(async () => {
+    await api('POST', '/api/auth/logout');
+    currentUser = null;
+    S = { settings: { currency: 'USD' }, cards: [], subscriptions: [] };
+    showAuth('login');
+    toast('Signed out');
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* wiring                                                              */
+/* ------------------------------------------------------------------ */
 
 function isTyping(target) {
   if (!target) return false;
@@ -617,6 +703,14 @@ function isTyping(target) {
 }
 
 function wire() {
+  $('#authForm').addEventListener('submit', handleAuthSubmit);
+  $('#authSwitchBtn').addEventListener('click', () => {
+    setAuthMode(authMode === 'login' ? 'register' : 'login');
+    $('#authUsername').focus();
+  });
+  $('#signOutBtn').addEventListener('click', signOut);
+  $('#settingsSignOutBtn').addEventListener('click', signOut);
+
   $('#addSubBtn').addEventListener('click', () => openSubDialog());
   $('#emptyAddBtn').addEventListener('click', () => openSubDialog());
   $('#subForm').addEventListener('submit', saveSub);
@@ -685,17 +779,6 @@ function wire() {
     renderSubs();
   });
 
-  $('#presets').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-preset]');
-    if (!button) return;
-    const preset = PRESETS[Number(button.dataset.preset)];
-    if (!preset) return;
-    $('#subName').value = preset.name;
-    $('#subCategory').value = preset.category || '';
-    $('#subColor').value = preset.color;
-    $('#subPrice').focus();
-  });
-
   $('#cardsBtn').addEventListener('click', () => {
     renderCardsModal();
     $('#cardsDialog').showModal();
@@ -758,6 +841,7 @@ function wire() {
   });
 
   document.addEventListener('keydown', (event) => {
+    if (!currentUser) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (isTyping(event.target) || document.querySelector('dialog[open]')) return;
     if (event.key === '/') {
@@ -775,17 +859,19 @@ function wire() {
 /* ------------------------------------------------------------------ */
 
 async function init() {
-  renderPresets();
   wire();
 
   try {
-    S = await api('GET', '/api/state');
-    fmt = makeFormatter(S.settings.currency);
-    render();
+    const me = await api('GET', '/api/auth/me');
+    if (me.authenticated) {
+      await showApp(me.user);
+    } else {
+      showAuth(me.hasUsers ? 'login' : 'register');
+    }
   } catch (err) {
     console.error(err);
-    $('#brandSub').textContent = 'Could not load your data';
-    toast(err.message || 'Could not load subscriptions');
+    showAuth('login');
+    showAuthError(err.message || 'Could not reach server');
   }
 }
 
