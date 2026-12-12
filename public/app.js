@@ -329,28 +329,17 @@ function subSectionHTML(title, cycle, items, isFiltered) {
 
 function renderSubs() {
   const grid = $('#subGrid');
-  const empty = $('#emptyState');
   const toolbar = $('#toolbar');
 
-  if (!S.subscriptions.length) {
-    grid.innerHTML = '';
-    grid.hidden = true;
-    empty.hidden = false;
-    toolbar.hidden = true;
-    return;
-  }
-
-  grid.hidden = false;
-  empty.hidden = true;
-  toolbar.hidden = false;
+  toolbar.hidden = !S.subscriptions.length;
 
   const list = filteredSubs();
-  if (!list.length) {
+  const isFiltered = Boolean(view.q.trim() || view.card !== 'all');
+  if (S.subscriptions.length && !list.length) {
     grid.innerHTML = '<p class="no-matches">No subscriptions match those filters.</p>';
     return;
   }
 
-  const isFiltered = Boolean(view.q.trim() || view.card !== 'all');
   const monthly = list.filter((sub) => sub.cycle !== 'yearly');
   const yearly = list.filter((sub) => sub.cycle === 'yearly');
 
@@ -848,7 +837,6 @@ function wire() {
   $('#settingsSignOutBtn').addEventListener('click', signOut);
 
   $('#addSubBtn').addEventListener('click', () => openSubDialog());
-  $('#emptyAddBtn').addEventListener('click', () => openSubDialog());
   $('#subForm').addEventListener('submit', saveSub);
 
   $('#subDialog').addEventListener('close', () => {
