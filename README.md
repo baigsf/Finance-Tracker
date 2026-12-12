@@ -9,6 +9,10 @@
   No bank connections or tie-ins, just a simple bill monitor.
 </p>
 
+<p align="center">
+  <img src="docs/screenshot.png" alt="Finance Tracker dashboard screenshot" width="100%">
+</p>
+
 ---
 
 ## Features
