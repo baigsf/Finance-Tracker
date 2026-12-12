@@ -179,11 +179,16 @@ async function serveStatic(res, pathname) {
   }
 
   const ext = path.extname(file).toLowerCase();
-  const revalidate = ext === '.html' || ext === '.js' || ext === '.css';
-  res.writeHead(200, {
+  const noStore = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.webmanifest';
+  const headers = {
     'content-type': MIME[ext] || 'application/octet-stream',
-    'cache-control': revalidate ? 'no-cache' : 'public, max-age=86400',
-  });
+    'cache-control': noStore ? 'no-store, no-cache, must-revalidate, max-age=0' : 'public, max-age=86400',
+  };
+  if (noStore) {
+    headers.pragma = 'no-cache';
+    headers.expires = '0';
+  }
+  res.writeHead(200, headers);
   res.end(data);
 }
 
