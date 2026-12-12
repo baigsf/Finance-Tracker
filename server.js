@@ -8,10 +8,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const DATA_FILE = path.join(DATA_DIR, 'data.json');
-const LOGO_DIR = path.join(DATA_DIR, 'logos');
 const PORT = Number(process.env.PORT || 8090);
 const HOST = process.env.HOST || '0.0.0.0';
-const LOGO_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 const BASIC_USER = process.env.BASIC_AUTH_USER || '';
 const BASIC_PASS = process.env.BASIC_AUTH_PASS || '';
@@ -40,7 +38,7 @@ let S = {
 let writeChain = Promise.resolve();
 
 async function load() {
-  await fsp.mkdir(LOGO_DIR, { recursive: true });
+  await fsp.mkdir(DATA_DIR, { recursive: true });
   try {
     const parsed = JSON.parse(await fsp.readFile(DATA_FILE, 'utf8'));
     S = {
@@ -82,14 +80,6 @@ function isIsoDate(value) {
   return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
 }
 
-function normalizeUrl(raw) {
-  const value = str(raw, 300);
-  if (!value) return '';
-  if (/^https?:\/\//i.test(value)) return value;
-  if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(value)) return `https://${value}`;
-  return value;
-}
-
 function normalizeCard(input, existing = null, keepId = false) {
   const name = str(input?.name, 40);
   if (!name) throw new HttpError(400, 'Card name is required');
@@ -122,8 +112,6 @@ function normalizeSub(input, existing = null, keepId = false) {
   return {
     id,
     name,
-    url: normalizeUrl(input?.url),
-    logo: str(input?.logo, 500),
     priceCents,
     cycle,
     nextRenewal,
@@ -209,102 +197,6 @@ function isAuthorized(req) {
 }
 
 /* ------------------------------------------------------------------ */
-/* favicon proxy                                                       */
-/* ------------------------------------------------------------------ */
-
-function sniffImage(buffer) {
-  if (buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return 'image/png';
-  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
-  if (buffer.length >= 4 && buffer.toString('ascii', 0, 3) === 'GIF') return 'image/gif';
-  if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
-  if (buffer.length >= 4 && buffer[0] === 0x00 && buffer[1] === 0x00 && buffer[2] === 0x01 && buffer[3] === 0x00) return 'image/x-icon';
-  if (buffer.length >= 5 && buffer.toString('ascii', 0, 4) === '<svg') return 'image/svg+xml';
-  if (buffer.length >= 5 && buffer.toString('ascii', 0, 5) === '<?xml') return 'image/svg+xml';
-  return null;
-}
-
-function extractDomain(raw) {
-  let value = String(raw || '').trim();
-  if (!value) return null;
-  if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
-  let host;
-  try {
-    host = new URL(value).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return null;
-  if (/^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|::1)/.test(host)) return null;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return null;
-  if (/\.(local|internal|localhost)$/.test(host)) return null;
-  return host;
-}
-
-async function fetchFavicon(domain) {
-  const candidates = [
-    `https://icons.duckduckgo.com/ip3/${domain}.ico`,
-    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`,
-    `https://${domain}/favicon.ico`,
-  ];
-
-  for (const candidate of candidates) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    try {
-      const response = await fetch(candidate, {
-        signal: controller.signal,
-        redirect: 'follow',
-        headers: { 'user-agent': 'Mozilla/5.0 (compatible; SubscriptionTracker/1.0)' },
-      });
-      if (!response.ok) continue;
-      const buffer = Buffer.from(await response.arrayBuffer());
-      if (buffer.length < 60 || buffer.length > 1_000_000) continue;
-      if (sniffImage(buffer)) return buffer;
-    } catch {
-      /* try the next source */
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  return null;
-}
-
-function sendImage(res, buffer) {
-  const type = sniffImage(buffer) || 'application/octet-stream';
-  res.writeHead(200, {
-    'content-type': type,
-    'cache-control': 'public, max-age=604800',
-    'x-content-type-options': 'nosniff',
-    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
-    'content-length': buffer.length,
-  });
-  res.end(buffer);
-}
-
-async function serveLogo(req, res, url) {
-  const domain = extractDomain(url.searchParams.get('u'));
-  if (!domain) throw new HttpError(400, 'Missing or invalid website');
-
-  const key = crypto.createHash('sha1').update(domain).digest('hex');
-  const cacheFile = path.join(LOGO_DIR, key);
-
-  try {
-    const stat = await fsp.stat(cacheFile);
-    if (Date.now() - stat.mtimeMs < LOGO_TTL_MS) {
-      return sendImage(res, await fsp.readFile(cacheFile));
-    }
-  } catch {
-    /* not cached yet */
-  }
-
-  const buffer = await fetchFavicon(domain);
-  if (!buffer) return sendJson(res, 404, { error: 'No logo found' });
-
-  await fsp.writeFile(cacheFile, buffer).catch(() => {});
-  sendImage(res, buffer);
-}
-
-/* ------------------------------------------------------------------ */
 /* api                                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -315,8 +207,6 @@ async function handleApi(req, res, url, pathname) {
   const method = req.method || 'GET';
 
   if (resource === 'state' && method === 'GET') return sendJson(res, 200, S);
-
-  if (resource === 'logo' && method === 'GET') return serveLogo(req, res, url);
 
   if (resource === 'export' && method === 'GET') {
     const body = JSON.stringify(S, null, 2);

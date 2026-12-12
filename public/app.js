@@ -1,15 +1,15 @@
 const PRESETS = [
-  { name: 'YouTube Premium', url: 'https://youtube.com', color: '#ff0033', category: 'Entertainment' },
-  { name: 'Proton', url: 'https://proton.me', color: '#6d4aff', category: 'Privacy' },
-  { name: 'T3 Chat', url: 'https://t3.chat', color: '#8b5cf6', category: 'AI' },
-  { name: 'Obsidian', url: 'https://obsidian.md', color: '#7c3aed', category: 'Productivity' },
-  { name: 'NextDNS', url: 'https://nextdns.io', color: '#00c2a8', category: 'Privacy' },
-  { name: 'iCloud+', url: 'https://icloud.com', color: '#3693f3', category: 'Storage' },
-  { name: 'Cloudflare', url: 'https://cloudflare.com', color: '#f6821f', category: 'Domains' },
-  { name: 'Netflix', url: 'https://netflix.com', color: '#e50914', category: 'Entertainment' },
-  { name: 'Spotify', url: 'https://spotify.com', color: '#1db954', category: 'Music' },
-  { name: 'GitHub', url: 'https://github.com', color: '#6e7681', category: 'Productivity' },
-  { name: '1Password', url: 'https://1password.com', color: '#3b66f5', category: 'Privacy' },
+  { name: 'YouTube Premium', color: '#ff0033', category: 'Entertainment' },
+  { name: 'Proton', color: '#6d4aff', category: 'Privacy' },
+  { name: 'T3 Chat', color: '#8b5cf6', category: 'AI' },
+  { name: 'Obsidian', color: '#7c3aed', category: 'Productivity' },
+  { name: 'NextDNS', color: '#00c2a8', category: 'Privacy' },
+  { name: 'iCloud+', color: '#3693f3', category: 'Storage' },
+  { name: 'Cloudflare', color: '#f6821f', category: 'Domains' },
+  { name: 'Netflix', color: '#e50914', category: 'Entertainment' },
+  { name: 'Spotify', color: '#1db954', category: 'Music' },
+  { name: 'GitHub', color: '#6e7681', category: 'Productivity' },
+  { name: '1Password', color: '#3b66f5', category: 'Privacy' },
 ];
 
 const CURRENCIES = [
@@ -166,23 +166,14 @@ function toast(message) {
 }
 
 /* ------------------------------------------------------------------ */
-/* logos                                                               */
+/* colored tiles                                                       */
 /* ------------------------------------------------------------------ */
 
-function logoSrc(sub) {
-  if (sub.logo) return sub.logo;
-  if (sub.url) return `/api/logo?u=${encodeURIComponent(sub.url)}`;
-  return '';
-}
+const initialOf = (name) => String(name || '?').trim().charAt(0).toUpperCase() || '?';
 
-function logoHTML(sub, className = 'logo') {
-  const initial = esc(String(sub.name || '?').trim().charAt(0).toUpperCase() || '?');
-  const color = /^#[0-9a-f]{6}$/i.test(sub.color || '') ? sub.color : '#8b5cf6';
-  const src = logoSrc(sub);
-  const image = src
-    ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`
-    : '';
-  return `<span class="${className}" style="--logo-color:${color}"><span class="logo-fallback">${initial}</span>${image}</span>`;
+function tileHTML(name, color, className = 'sub-tile') {
+  const safeColor = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#8b5cf6';
+  return `<span class="${className}" style="--tile:${safeColor}">${esc(initialOf(name))}</span>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -256,38 +247,34 @@ function renewalChip(sub) {
 }
 
 function subCardHTML(sub) {
-  const card = cardOf(sub.cardId);
   const paused = sub.active === false;
-  const price = money(sub.priceCents);
   const period = sub.cycle === 'yearly' ? 'yr' : 'mo';
   const equiv = sub.cycle === 'yearly'
-    ? `${money(Math.round((sub.priceCents || 0) / 12))}/mo equivalent`
+    ? `${money(Math.round((sub.priceCents || 0) / 12))}/mo equiv`
     : `${money((sub.priceCents || 0) * 12)}/yr`;
+  const category = sub.category || (sub.cycle === 'yearly' ? 'Yearly' : 'Monthly');
 
-  return `<article class="sub${paused ? ' is-paused' : ''}" data-id="${esc(sub.id)}" style="--c:${esc(sub.color)}">
-    <div class="sub-head">
-      ${logoHTML(sub)}
-      <div class="sub-title">
+  return `<article class="sub${paused ? ' is-paused' : ''}" data-id="${esc(sub.id)}">
+    ${tileHTML(sub.name, sub.color)}
+    <div class="sub-body">
+      <div class="sub-title-row">
         <h3>${esc(sub.name)}</h3>
-        <p>${esc(sub.category || (sub.cycle === 'yearly' ? 'Yearly subscription' : 'Monthly subscription'))}${paused ? ' · paused' : ''}</p>
+        <span class="sub-cat">${esc(category)}${paused ? ' · paused' : ''}</span>
       </div>
-      <div class="sub-cost">
-        <strong>${price}</strong>
-        <span>/${period}</span>
+      <div class="chips">
+        ${cardChip(sub)}
+        ${renewalChip(sub)}
       </div>
+      ${sub.notes ? `<p class="sub-notes">${esc(sub.notes)}</p>` : ''}
     </div>
-    <div class="chips">
-      ${cardChip(sub)}
-      ${renewalChip(sub)}
-    </div>
-    ${sub.notes ? `<p class="sub-notes">${esc(sub.notes)}</p>` : ''}
-    <div class="sub-foot">
+    <div class="sub-cost">
+      <span class="cost-line"><strong>${money(sub.priceCents)}</strong><span class="per">/${period}</span></span>
       <span class="equiv">${equiv}</span>
-      <div class="sub-tools">
-        <button type="button" class="link-btn" data-act="edit">Edit</button>
-        <button type="button" class="link-btn" data-act="toggle">${paused ? 'Resume' : 'Pause'}</button>
-        <button type="button" class="link-btn danger" data-act="delete">Delete</button>
-      </div>
+    </div>
+    <div class="sub-tools">
+      <button type="button" class="link-btn" data-act="edit">Edit</button>
+      <button type="button" class="link-btn" data-act="toggle">${paused ? 'Resume' : 'Pause'}</button>
+      <button type="button" class="link-btn danger" data-act="delete">Delete</button>
     </div>
   </article>`;
 }
@@ -458,8 +445,6 @@ function openSubDialog(sub = null) {
     $('#subRenewal').value = sub.nextRenewal || '';
     $('#subCategory').value = sub.category || '';
     $('#subColor').value = /^#[0-9a-f]{6}$/i.test(sub.color || '') ? sub.color : '#8b5cf6';
-    $('#subUrl').value = sub.url || '';
-    $('#subLogo').value = sub.logo || '';
     $('#subNotes').value = sub.notes || '';
     $('#subActive').checked = sub.active !== false;
     fillCardSelect(sub.cardId || '');
@@ -484,8 +469,6 @@ async function saveSub(event) {
 
   const payload = {
     name,
-    url: $('#subUrl').value.trim(),
-    logo: $('#subLogo').value.trim(),
     priceCents: Math.round((parseFloat($('#subPrice').value) || 0) * 100),
     cycle: $('#subCycle').value,
     nextRenewal: $('#subRenewal').value || null,
@@ -623,7 +606,7 @@ async function changeCurrency(event) {
 
 function renderPresets() {
   $('#presets').innerHTML = PRESETS.map((preset, index) =>
-    `<button type="button" class="preset" data-preset="${index}">${logoHTML({ name: preset.name, url: preset.url, color: preset.color }, 'logo logo-xs')}<span>${esc(preset.name)}</span></button>`,
+    `<button type="button" class="preset" data-preset="${index}"><span class="preset-dot" style="background:${esc(preset.color)}"></span><span>${esc(preset.name)}</span></button>`,
   ).join('');
 }
 
@@ -708,7 +691,6 @@ function wire() {
     const preset = PRESETS[Number(button.dataset.preset)];
     if (!preset) return;
     $('#subName').value = preset.name;
-    $('#subUrl').value = preset.url;
     $('#subCategory').value = preset.category || '';
     $('#subColor').value = preset.color;
     $('#subPrice').focus();

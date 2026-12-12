@@ -4,7 +4,7 @@ A tiny self-hosted app for keeping track of monthly and yearly subscriptions —
 
 - **Monthly + yearly** billing, normalized into a monthly and yearly total
 - **Cards** (name, last 4, color) so you can see which card each sub is on
-- **Logos** pulled automatically from the subscription's website (with a colored-initial fallback)
+- **Subtle color tiles** — one per subscription, no external logos or image fetching
 - **Renewals** list for the next 60 days, with dates that roll forward automatically
 - **Pause / resume** a subscription without deleting it
 - **Per-card spend** breakdown
@@ -68,7 +68,7 @@ Environment variables:
 | --- | --- | --- |
 | `PORT` | `8090` | Port to listen on |
 | `HOST` | `0.0.0.0` | Bind address |
-| `DATA_DIR` | `./data` | Where `data.json` and cached logos live |
+| `DATA_DIR` | `./data` | Where `data.json` lives |
 | `BASIC_AUTH_USER` | *(empty)* | Enables basic auth when set |
 | `BASIC_AUTH_PASS` | *(empty)* | Password for basic auth |
 
@@ -78,8 +78,6 @@ Environment variables:
 2. Hit **Add subscription**. Pick a preset (YouTube, Proton, T3 Chat, Obsidian, NextDNS, iCloud+, Cloudflare, …) or type your own.
 3. Enter the price, pick monthly or yearly, set the next renewal date, and choose the card.
 4. Totals, per-card spend, and upcoming renewals update as you go.
-
-The **Website** field is only used to fetch a logo. You can paste a custom logo URL instead if the automatic one isn't right.
 
 Keyboard: `/` focuses search, `n` opens the add dialog.
 
@@ -94,7 +92,7 @@ Keyboard: `/` focuses search, `n` opens the add dialog.
 
 - **Settings → Export JSON** downloads everything.
 - **Settings → Import JSON** replaces the current data with the file's contents.
-- Or just back up `data.json` (and the `logos/` cache folder next to it) from `DATA_DIR`.
+- Or just back up `data.json` from `DATA_DIR`.
 
 ## Files
 
