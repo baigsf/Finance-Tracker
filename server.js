@@ -185,13 +185,11 @@ function normalizeQuickLink(input, existing = null, keepId = false) {
   }
 
   const id = existing?.id || (keepId ? str(input?.id, 64) : '') || uid();
-  const color = isHexColor(input?.color) ? input.color : '#64748b';
 
   return {
     id,
     name,
     url: parsedUrl.href,
-    color,
     createdAt: existing?.createdAt || new Date().toISOString(),
   };
 }

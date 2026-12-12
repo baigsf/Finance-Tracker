@@ -379,7 +379,6 @@ function renderQuickLinks() {
 
   el.innerHTML = links.map((link) => `<li class="quick-link-item" data-link-id="${esc(link.id)}">
     <a class="quick-link-anchor" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" title="${esc(link.url)}">
-      ${tileHTML(link.name, link.color, 'quick-link-tile')}
       <span class="quick-link-info">
         <span class="quick-link-name">${esc(link.name)}</span>
         <span class="quick-link-host">${esc(formatHost(link.url))}</span>
@@ -413,7 +412,6 @@ function openQuickLinkForm(link = null) {
   form.hidden = false;
   $('#quickLinkName').value = link ? link.name : '';
   $('#quickLinkUrl').value = link ? link.url : '';
-  $('#quickLinkColor').value = link && /^#[0-9a-f]{6}$/i.test(link.color || '') ? link.color : '#38bdf8';
   $('#saveQuickLinkBtn').textContent = link ? 'Update link' : 'Save link';
   requestAnimationFrame(() => $('#quickLinkName').focus());
 }
@@ -429,7 +427,6 @@ async function saveQuickLink(event) {
   event.preventDefault();
   const name = $('#quickLinkName').value.trim();
   const url = $('#quickLinkUrl').value.trim();
-  const color = $('#quickLinkColor').value;
 
   if (!name) {
     toast('Give the link a name');
@@ -445,8 +442,8 @@ async function saveQuickLink(event) {
   await run(async () => {
     const isEditing = Boolean(editingQuickLinkId);
     S = isEditing
-      ? await api('PUT', `/api/quick-links/${editingQuickLinkId}`, { name, url, color })
-      : await api('POST', '/api/quick-links', { name, url, color });
+      ? await api('PUT', `/api/quick-links/${editingQuickLinkId}`, { name, url })
+      : await api('POST', '/api/quick-links', { name, url });
     closeQuickLinkForm();
     renderQuickLinks();
     toast(isEditing ? 'Link updated' : 'Link added');

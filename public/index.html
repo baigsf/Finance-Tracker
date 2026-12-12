@@ -7,7 +7,7 @@
 <title>Subscriptions</title>
 <link rel="icon" type="image/svg+xml" href="/wallet.svg">
 <link rel="apple-touch-icon" href="/wallet.svg">
-<link rel="stylesheet" href="/styles.css?v=6">
+<link rel="stylesheet" href="/styles.css?v=7">
 </head>
 <body>
 
@@ -144,10 +144,7 @@
         </div>
 
         <form id="quickLinkForm" class="quick-link-form" hidden novalidate>
-          <div class="quick-link-row">
-            <input type="color" id="quickLinkColor" value="#38bdf8" aria-label="Link accent color">
-            <input id="quickLinkName" maxlength="60" placeholder="Bank or service (e.g. Chase)" autocomplete="off" required>
-          </div>
+          <input id="quickLinkName" maxlength="60" placeholder="Bank or service (e.g. Chase)" autocomplete="off" required>
           <input id="quickLinkUrl" type="url" maxlength="500" placeholder="chase.com or https://…" autocomplete="off" required>
           <div class="quick-link-form-actions">
             <button type="button" id="cancelQuickLinkBtn" class="btn sm ghost">Cancel</button>
@@ -345,6 +342,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="/app.js?v=6" type="module"></script>
+<script src="/app.js?v=7" type="module"></script>
 </body>
 </html>
