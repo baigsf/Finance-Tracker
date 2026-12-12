@@ -7,7 +7,7 @@
 <title>Subscriptions</title>
 <link rel="icon" type="image/svg+xml" href="/wallet.svg">
 <link rel="apple-touch-icon" href="/wallet.svg">
-<link rel="stylesheet" href="/styles.css?v=5">
+<link rel="stylesheet" href="/styles.css?v=6">
 </head>
 <body>
 
@@ -107,11 +107,6 @@
           </svg>
           <input id="search" type="search" placeholder="Search subscriptions" aria-label="Search subscriptions">
         </div>
-        <select id="cycleFilter" aria-label="Filter by billing cycle">
-          <option value="all">All cycles</option>
-          <option value="monthly">Monthly</option>
-          <option value="yearly">Yearly</option>
-        </select>
         <select id="cardFilter" aria-label="Filter by card">
           <option value="all">All cards</option>
           <option value="none">No card</option>
@@ -139,6 +134,30 @@
     </section>
 
     <aside class="side-col">
+      <section class="panel quick-links-panel">
+        <div class="panel-head quick-links-head">
+          <div>
+            <h2>Finance services</h2>
+            <span class="muted small">Quick access</span>
+          </div>
+          <button type="button" id="toggleQuickLinkFormBtn" class="btn sm quick-add-btn">+ Add</button>
+        </div>
+
+        <form id="quickLinkForm" class="quick-link-form" hidden novalidate>
+          <div class="quick-link-row">
+            <input type="color" id="quickLinkColor" value="#38bdf8" aria-label="Link accent color">
+            <input id="quickLinkName" maxlength="60" placeholder="Bank or service (e.g. Chase)" autocomplete="off" required>
+          </div>
+          <input id="quickLinkUrl" type="url" maxlength="500" placeholder="chase.com or https://…" autocomplete="off" required>
+          <div class="quick-link-form-actions">
+            <button type="button" id="cancelQuickLinkBtn" class="btn sm ghost">Cancel</button>
+            <button type="submit" id="saveQuickLinkBtn" class="btn sm primary">Save link</button>
+          </div>
+        </form>
+
+        <ul id="quickLinksList" class="quick-links"></ul>
+      </section>
+
       <section class="panel">
         <div class="panel-head">
           <h2>Upcoming renewals</h2>
@@ -326,6 +345,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="/app.js?v=5" type="module"></script>
+<script src="/app.js?v=6" type="module"></script>
 </body>
 </html>

@@ -32,6 +32,7 @@ let S = {
   settings: { currency: 'USD' },
   cards: [],
   subscriptions: [],
+  quickLinks: [],
 };
 
 let AUTH = {
@@ -84,10 +85,11 @@ async function load() {
       settings: { currency: /^[A-Z]{3}$/.test(parsed?.settings?.currency || '') ? parsed.settings.currency : 'USD' },
       cards: Array.isArray(parsed?.cards) ? parsed.cards : [],
       subscriptions: Array.isArray(parsed?.subscriptions) ? parsed.subscriptions : [],
+      quickLinks: Array.isArray(parsed?.quickLinks) ? parsed.quickLinks : [],
     };
   } catch (err) {
     if (err.code !== 'ENOENT') console.error('Could not read data file:', err.message);
-    S = { version: 1, settings: { currency: 'USD' }, cards: [], subscriptions: [] };
+    S = { version: 1, settings: { currency: 'USD' }, cards: [], subscriptions: [], quickLinks: [] };
     await save();
   }
 }
@@ -158,6 +160,38 @@ function normalizeSub(input, existing = null, keepId = false) {
     notes: str(input?.notes, 1000),
     color: isHexColor(input?.color) ? input.color : DEFAULT_COLOR,
     active,
+    createdAt: existing?.createdAt || new Date().toISOString(),
+  };
+}
+
+function normalizeQuickLink(input, existing = null, keepId = false) {
+  const name = str(input?.name, 60);
+  if (!name) throw new HttpError(400, 'Link name is required');
+
+  let rawUrl = str(input?.url, 500);
+  if (!rawUrl) throw new HttpError(400, 'Link URL is required');
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(rawUrl)) {
+    rawUrl = `https://${rawUrl}`;
+  }
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    throw new HttpError(400, 'Enter a valid URL (e.g. chase.com)');
+  }
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    throw new HttpError(400, 'Only http and https URLs are allowed');
+  }
+
+  const id = existing?.id || (keepId ? str(input?.id, 64) : '') || uid();
+  const color = isHexColor(input?.color) ? input.color : '#64748b';
+
+  return {
+    id,
+    name,
+    url: parsedUrl.href,
+    color,
     createdAt: existing?.createdAt || new Date().toISOString(),
   };
 }
@@ -287,7 +321,30 @@ async function serveStatic(res, pathname) {
   try {
     data = await fsp.readFile(file);
   } catch {
-    throw new HttpError(404, 'Not found');
+    if (resource === 'quick-links') {
+    if (method === 'POST') {
+      const link = normalizeQuickLink(await readJson(req));
+      S.quickLinks.push(link);
+      await save();
+      return sendJson(res, 201, S);
+    }
+    if (id) {
+      const index = S.quickLinks.findIndex((link) => link.id === id);
+      if (index === -1) throw new HttpError(404, 'Quick link not found');
+      if (method === 'PUT') {
+        S.quickLinks[index] = normalizeQuickLink(await readJson(req), S.quickLinks[index]);
+        await save();
+        return sendJson(res, 200, S);
+      }
+      if (method === 'DELETE') {
+        S.quickLinks.splice(index, 1);
+        await save();
+        return sendJson(res, 200, S);
+      }
+    }
+  }
+
+  throw new HttpError(404, 'Not found');
   }
 
   const ext = path.extname(file).toLowerCase();
@@ -386,6 +443,29 @@ async function handleAuthApi(req, res, action, method) {
     );
   }
 
+  if (resource === 'quick-links') {
+    if (method === 'POST') {
+      const link = normalizeQuickLink(await readJson(req));
+      S.quickLinks.push(link);
+      await save();
+      return sendJson(res, 201, S);
+    }
+    if (id) {
+      const index = S.quickLinks.findIndex((link) => link.id === id);
+      if (index === -1) throw new HttpError(404, 'Quick link not found');
+      if (method === 'PUT') {
+        S.quickLinks[index] = normalizeQuickLink(await readJson(req), S.quickLinks[index]);
+        await save();
+        return sendJson(res, 200, S);
+      }
+      if (method === 'DELETE') {
+        S.quickLinks.splice(index, 1);
+        await save();
+        return sendJson(res, 200, S);
+      }
+    }
+  }
+
   throw new HttpError(404, 'Not found');
 }
 
@@ -451,12 +531,27 @@ async function handleApi(req, res, url, pathname) {
 
     S.cards = previousCards;
 
+    const quickLinks = [];
+    const linkIds = new Set();
+    if (Array.isArray(incoming.quickLinks)) {
+      for (const raw of incoming.quickLinks) {
+        try {
+          const link = normalizeQuickLink(raw, null, true);
+          if (linkIds.has(link.id)) link.id = uid();
+          linkIds.add(link.id);
+          quickLinks.push(link);
+        } catch {
+          /* skip invalid row */
+        }
+      }
+    }
+
     const currency =
       incoming.settings && /^[A-Z]{3}$/.test(incoming.settings.currency || '')
         ? incoming.settings.currency
         : S.settings.currency || 'USD';
 
-    S = { version: 1, settings: { currency }, cards, subscriptions };
+    S = { version: 1, settings: { currency }, cards, subscriptions, quickLinks };
     await save();
     return sendJson(res, 200, S);
   }
@@ -511,6 +606,29 @@ async function handleApi(req, res, url, pathname) {
         for (const sub of S.subscriptions) {
           if (sub.cardId === id) sub.cardId = null;
         }
+        await save();
+        return sendJson(res, 200, S);
+      }
+    }
+  }
+
+  if (resource === 'quick-links') {
+    if (method === 'POST') {
+      const link = normalizeQuickLink(await readJson(req));
+      S.quickLinks.push(link);
+      await save();
+      return sendJson(res, 201, S);
+    }
+    if (id) {
+      const index = S.quickLinks.findIndex((link) => link.id === id);
+      if (index === -1) throw new HttpError(404, 'Quick link not found');
+      if (method === 'PUT') {
+        S.quickLinks[index] = normalizeQuickLink(await readJson(req), S.quickLinks[index]);
+        await save();
+        return sendJson(res, 200, S);
+      }
+      if (method === 'DELETE') {
+        S.quickLinks.splice(index, 1);
         await save();
         return sendJson(res, 200, S);
       }

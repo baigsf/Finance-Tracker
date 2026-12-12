@@ -3,9 +3,10 @@ const CURRENCIES = [
   'SGD', 'HKD', 'SEK', 'NOK', 'DKK', 'PLN', 'BRL', 'MXN', 'ZAR',
 ];
 
-let S = { settings: { currency: 'USD' }, cards: [], subscriptions: [] };
-let view = { q: '', cycle: 'all', card: 'all', sort: 'renewal' };
+let S = { settings: { currency: 'USD' }, cards: [], subscriptions: [], quickLinks: [] };
+let view = { q: '', card: 'all', sort: 'renewal' };
 let editingSubId = null;
+let editingQuickLinkId = null;
 let fmt = makeFormatter('USD');
 let currentUser = null;
 let authMode = 'login';
@@ -176,6 +177,7 @@ function render() {
   renderHeader();
   renderStats();
   renderSubs();
+  renderQuickLinks();
   renderUpcoming();
   renderCardTotals();
   renderCardFilterOptions();
@@ -274,7 +276,6 @@ function subCardHTML(sub) {
 function filteredSubs() {
   const query = view.q.trim().toLowerCase();
   const list = S.subscriptions
-    .filter((sub) => view.cycle === 'all' || sub.cycle === view.cycle)
     .filter((sub) => {
       if (view.card === 'all') return true;
       if (view.card === 'none') return !sub.cardId;
@@ -301,6 +302,31 @@ function filteredSubs() {
   return list;
 }
 
+function subSectionHTML(title, cycle, items, isFiltered) {
+  if (isFiltered && !items.length) return '';
+
+  const activeTotal = items
+    .filter((sub) => sub.active !== false)
+    .reduce((sum, sub) => sum + (sub.priceCents || 0), 0);
+  const period = cycle === 'yearly' ? 'yr' : 'mo';
+
+  return `<section class="sub-section" data-cycle-section="${cycle}">
+    <div class="sub-section-head">
+      <div class="sub-section-title">
+        <h2>${title}</h2>
+        <span class="section-count">${items.length}</span>
+      </div>
+      <div class="sub-section-meta">
+        ${items.length ? `<span class="section-total">${money(activeTotal)}/${period}</span>` : ''}
+        <button type="button" class="section-add-btn" data-add-cycle="${cycle}">+ Add</button>
+      </div>
+    </div>
+    ${items.length
+      ? `<div class="sub-section-list">${items.map(subCardHTML).join('')}</div>`
+      : `<p class="sub-section-empty">No ${cycle} subscriptions yet.</p>`}
+  </section>`;
+}
+
 function renderSubs() {
   const grid = $('#subGrid');
   const empty = $('#emptyState');
@@ -323,7 +349,119 @@ function renderSubs() {
     grid.innerHTML = '<p class="no-matches">No subscriptions match those filters.</p>';
     return;
   }
-  grid.innerHTML = list.map(subCardHTML).join('');
+
+  const isFiltered = Boolean(view.q.trim() || view.card !== 'all');
+  const monthly = list.filter((sub) => sub.cycle !== 'yearly');
+  const yearly = list.filter((sub) => sub.cycle === 'yearly');
+
+  grid.innerHTML = [
+    subSectionHTML('Monthly', 'monthly', monthly, isFiltered),
+    subSectionHTML('Yearly', 'yearly', yearly, isFiltered),
+  ].join('');
+}
+
+function formatHost(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./i, '');
+  } catch {
+    return url;
+  }
+}
+
+function renderQuickLinks() {
+  const el = $('#quickLinksList');
+  const links = Array.isArray(S.quickLinks) ? S.quickLinks : [];
+
+  if (!links.length) {
+    el.innerHTML = '<li class="panel-empty">Save links to your banks and finance portals for one-click access.</li>';
+    return;
+  }
+
+  el.innerHTML = links.map((link) => `<li class="quick-link-item" data-link-id="${esc(link.id)}">
+    <a class="quick-link-anchor" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" title="${esc(link.url)}">
+      ${tileHTML(link.name, link.color, 'quick-link-tile')}
+      <span class="quick-link-info">
+        <span class="quick-link-name">${esc(link.name)}</span>
+        <span class="quick-link-host">${esc(formatHost(link.url))}</span>
+      </span>
+      <span class="quick-link-ext" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 17 17 7"></path>
+          <path d="M8 7h9v9"></path>
+        </svg>
+      </span>
+    </a>
+    <div class="quick-link-actions">
+      <button type="button" class="icon-btn" data-link-act="edit" title="Edit link" aria-label="Edit ${esc(link.name)}">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+        </svg>
+      </button>
+      <button type="button" class="icon-btn danger" data-link-act="delete" title="Remove link" aria-label="Remove ${esc(link.name)}">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M6 6l12 12M18 6 6 18"></path>
+        </svg>
+      </button>
+    </div>
+  </li>`).join('');
+}
+
+function openQuickLinkForm(link = null) {
+  editingQuickLinkId = link ? link.id : null;
+  const form = $('#quickLinkForm');
+  form.hidden = false;
+  $('#quickLinkName').value = link ? link.name : '';
+  $('#quickLinkUrl').value = link ? link.url : '';
+  $('#quickLinkColor').value = link && /^#[0-9a-f]{6}$/i.test(link.color || '') ? link.color : '#38bdf8';
+  $('#saveQuickLinkBtn').textContent = link ? 'Update link' : 'Save link';
+  requestAnimationFrame(() => $('#quickLinkName').focus());
+}
+
+function closeQuickLinkForm() {
+  editingQuickLinkId = null;
+  const form = $('#quickLinkForm');
+  form.reset();
+  form.hidden = true;
+}
+
+async function saveQuickLink(event) {
+  event.preventDefault();
+  const name = $('#quickLinkName').value.trim();
+  const url = $('#quickLinkUrl').value.trim();
+  const color = $('#quickLinkColor').value;
+
+  if (!name) {
+    toast('Give the link a name');
+    $('#quickLinkName').focus();
+    return;
+  }
+  if (!url) {
+    toast('Enter a URL');
+    $('#quickLinkUrl').focus();
+    return;
+  }
+
+  await run(async () => {
+    const isEditing = Boolean(editingQuickLinkId);
+    S = isEditing
+      ? await api('PUT', `/api/quick-links/${editingQuickLinkId}`, { name, url, color })
+      : await api('POST', '/api/quick-links', { name, url, color });
+    closeQuickLinkForm();
+    renderQuickLinks();
+    toast(isEditing ? 'Link updated' : 'Link added');
+  });
+}
+
+async function deleteQuickLink(link) {
+  if (!link) return;
+  if (!confirm(`Remove quick link “${link.name}”?`)) return;
+  await run(async () => {
+    S = await api('DELETE', `/api/quick-links/${link.id}`);
+    if (editingQuickLinkId === link.id) closeQuickLinkForm();
+    renderQuickLinks();
+    toast('Link removed');
+  });
 }
 
 function renderUpcoming() {
@@ -417,7 +555,7 @@ function fillCardSelect(selected) {
   select.value = selected && S.cards.some((card) => card.id === selected) ? selected : '';
 }
 
-function openSubDialog(sub = null) {
+function openSubDialog(sub = null, defaultCycle = 'monthly') {
   editingSubId = sub ? sub.id : null;
   const dialog = $('#subDialog');
   if (dialog.open) return;
@@ -427,7 +565,7 @@ function openSubDialog(sub = null) {
   $('#subDelete').hidden = !sub;
   $('#subActive').checked = true;
   $('#subColor').value = '#8b5cf6';
-  $('#subCycle').value = 'monthly';
+  $('#subCycle').value = defaultCycle === 'yearly' ? 'yearly' : 'monthly';
   fillCardSelect('');
 
   if (sub) {
@@ -686,7 +824,8 @@ async function signOut() {
   await run(async () => {
     await api('POST', '/api/auth/logout');
     currentUser = null;
-    S = { settings: { currency: 'USD' }, cards: [], subscriptions: [] };
+    closeQuickLinkForm();
+    S = { settings: { currency: 'USD' }, cards: [], subscriptions: [], quickLinks: [] };
     showAuth('login');
     toast('Signed out');
   });
@@ -738,6 +877,11 @@ function wire() {
   }
 
   $('#subGrid').addEventListener('click', (event) => {
+    const addBtn = event.target.closest('[data-add-cycle]');
+    if (addBtn) {
+      openSubDialog(null, addBtn.dataset.addCycle);
+      return;
+    }
     const article = event.target.closest('[data-id]');
     if (!article) return;
     const sub = S.subscriptions.find((entry) => entry.id === article.dataset.id);
@@ -752,6 +896,26 @@ function wire() {
     else if (action.dataset.act === 'delete') deleteSub(sub);
   });
 
+  $('#toggleQuickLinkFormBtn').addEventListener('click', () => {
+    const form = $('#quickLinkForm');
+    if (!form.hidden && !editingQuickLinkId) closeQuickLinkForm();
+    else openQuickLinkForm();
+  });
+
+  $('#cancelQuickLinkBtn').addEventListener('click', closeQuickLinkForm);
+  $('#quickLinkForm').addEventListener('submit', saveQuickLink);
+
+  $('#quickLinksList').addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-link-act]');
+    if (!btn) return;
+    const item = btn.closest('[data-link-id]');
+    if (!item) return;
+    const link = (S.quickLinks || []).find((entry) => entry.id === item.dataset.linkId);
+    if (!link) return;
+    if (btn.dataset.linkAct === 'edit') openQuickLinkForm(link);
+    else if (btn.dataset.linkAct === 'delete') deleteQuickLink(link);
+  });
+
   $('#upcoming').addEventListener('click', (event) => {
     const item = event.target.closest('[data-sub-id]');
     if (!item) return;
@@ -761,11 +925,6 @@ function wire() {
 
   $('#search').addEventListener('input', (event) => {
     view.q = event.target.value;
-    renderSubs();
-  });
-
-  $('#cycleFilter').addEventListener('change', (event) => {
-    view.cycle = event.target.value;
     renderSubs();
   });
 
