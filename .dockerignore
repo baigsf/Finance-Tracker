@@ -1,0 +1,9 @@
+node_modules
+data
+.git
+.gitignore
+Dockerfile
+docker-compose.yml
+README.md
+*.md
+.DS_Store

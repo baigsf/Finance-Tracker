@@ -1,0 +1,13 @@
+{
+  "name": "stupid-simple-subscription-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stupid simple, self-hosted subscription tracker. Monthly and yearly subs, cards, and totals.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

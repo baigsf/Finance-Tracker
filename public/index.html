@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Subscriptions</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%238b5cf6'/%3E%3Cpath d='M22 42c2.8 2.4 6 3.6 9.8 3.6 5.6 0 9.2-2.6 9.2-6.6 0-3.4-2.2-5.4-7.6-6.6l-2.8-.6c-6.2-1.4-9-4.2-9-8.8C21.6 17.4 26.2 14 33 14c4 0 7.4 1.2 10 3.4l-3.2 4.4c-2-1.6-4.4-2.4-7-2.4-4 0-6.4 1.6-6.4 4.4 0 2.4 1.6 3.8 5.8 4.8l2.8.6c6.8 1.6 9.8 4.6 9.8 9.6C44.8 45.8 39.8 50 32.2 50c-4.8 0-8.8-1.6-11.8-4.4z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">S</div>
+    <div>
+      <h1>Subscriptions</h1>
+      <p id="brandSub">Getting things ready…</p>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="addSubBtn" class="btn primary">+ Add subscription</button>
+    <button id="cardsBtn" class="btn">Cards</button>
+    <button id="settingsBtn" class="btn icon" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="stats" id="stats">
+    <article class="stat">
+      <span class="stat-label">Monthly spend</span>
+      <strong class="stat-value" id="statMonthly">—</strong>
+      <span class="stat-sub">normalized across active subs</span>
+    </article>
+    <article class="stat">
+      <span class="stat-label">Yearly spend</span>
+      <strong class="stat-value" id="statYearly">—</strong>
+      <span class="stat-sub">same subscriptions, annualized</span>
+    </article>
+    <article class="stat">
+      <span class="stat-label">Active</span>
+      <strong class="stat-value" id="statCount">—</strong>
+      <span class="stat-sub" id="statPaused">none paused</span>
+    </article>
+    <article class="stat">
+      <span class="stat-label">Next renewal</span>
+      <strong class="stat-value" id="statNext">—</strong>
+      <span class="stat-sub" id="statNextSub">no renewal dates set</span>
+    </article>
+  </section>
+
+  <div class="layout">
+    <section class="main-col">
+      <div class="toolbar" id="toolbar">
+        <div class="search">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input id="search" type="search" placeholder="Search subscriptions" aria-label="Search subscriptions">
+        </div>
+        <select id="cycleFilter" aria-label="Filter by billing cycle">
+          <option value="all">All cycles</option>
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+        <select id="cardFilter" aria-label="Filter by card">
+          <option value="all">All cards</option>
+          <option value="none">No card</option>
+        </select>
+        <select id="sortBy" aria-label="Sort subscriptions">
+          <option value="renewal">Next renewal</option>
+          <option value="price">Price: high to low</option>
+          <option value="name">Name A–Z</option>
+          <option value="added">Recently added</option>
+        </select>
+      </div>
+
+      <div id="subGrid" class="grid"></div>
+
+      <div id="emptyState" class="empty" hidden>
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <rect x="2.5" y="5" width="19" height="14" rx="3"></rect><path d="M2.5 10h19"></path><path d="M6.5 15h3"></path>
+          </svg>
+        </div>
+        <h2>No subscriptions yet</h2>
+        <p>Add what you pay for, pick the card it's on, and the totals take care of themselves.</p>
+        <button class="btn primary" id="emptyAddBtn">Add your first subscription</button>
+      </div>
+    </section>
+
+    <aside class="side-col">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Upcoming renewals</h2>
+          <span class="muted small">next 60 days</span>
+        </div>
+        <ul id="upcoming" class="upcoming"></ul>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>By card</h2>
+          <span class="muted small">monthly</span>
+        </div>
+        <ul id="cardTotals" class="card-totals"></ul>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<footer class="foot">
+  <span>Everything is stored on your own server.</span>
+</footer>
+
+<!-- add / edit subscription -->
+<dialog id="subDialog">
+  <form id="subForm" novalidate>
+    <div class="dialog-head">
+      <div>
+        <h2 id="subDialogTitle">Add subscription</h2>
+        <p class="muted small">Track what you pay, when, and on which card.</p>
+      </div>
+      <button type="button" class="icon-btn" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="dialog-body">
+      <div class="presets" id="presets"></div>
+
+      <div class="field">
+        <label for="subName">Name</label>
+        <input id="subName" maxlength="80" placeholder="YouTube Premium" autocomplete="off" required>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="subPrice">Price</label>
+          <input id="subPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+        </div>
+        <div class="field">
+          <label for="subCycle">Billing cycle</label>
+          <select id="subCycle">
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="subRenewal">Next renewal</label>
+          <input id="subRenewal" type="date">
+        </div>
+        <div class="field">
+          <label for="subCard">Card</label>
+          <select id="subCard"></select>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="subCategory">Category</label>
+          <input id="subCategory" maxlength="40" placeholder="Entertainment" list="categoryList" autocomplete="off">
+          <datalist id="categoryList">
+            <option value="Entertainment"></option>
+            <option value="AI"></option>
+            <option value="Productivity"></option>
+            <option value="Privacy"></option>
+            <option value="Storage"></option>
+            <option value="Domains"></option>
+            <option value="Music"></option>
+            <option value="News"></option>
+            <option value="Utilities"></option>
+            <option value="Other"></option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="subColor">Color</label>
+          <input id="subColor" type="color" value="#8b5cf6">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="subUrl">Website <span class="opt">optional — used to fetch a logo</span></label>
+        <input id="subUrl" placeholder="youtube.com" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label for="subLogo">Custom logo URL <span class="opt">optional</span></label>
+        <input id="subLogo" placeholder="https://example.com/logo.png" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label for="subNotes">Notes <span class="opt">optional</span></label>
+        <textarea id="subNotes" rows="2" maxlength="1000" placeholder="Family plan, shared with…"></textarea>
+      </div>
+
+      <label class="check">
+        <input type="checkbox" id="subActive" checked>
+        <span>Active — include in totals and renewals</span>
+      </label>
+    </div>
+
+    <div class="dialog-foot">
+      <button type="button" id="subDelete" class="btn ghost danger">Delete</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn primary">Save subscription</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- cards -->
+<dialog id="cardsDialog">
+  <div class="dialog-head">
+    <div>
+      <h2>Cards</h2>
+      <p class="muted small">Tag subscriptions with the card they're charged to.</p>
+    </div>
+    <button type="button" class="icon-btn" data-close aria-label="Close">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+
+  <div class="dialog-body">
+    <form id="cardForm" class="card-add">
+      <input type="color" id="newCardColor" value="#64748b" aria-label="New card color">
+      <input id="newCardName" placeholder="Card name (e.g. Amex Gold)" maxlength="40" aria-label="New card name" autocomplete="off">
+      <input id="newCardLast4" placeholder="Last 4" maxlength="4" inputmode="numeric" aria-label="New card last 4 digits" autocomplete="off">
+      <button type="submit" class="btn primary sm">Add</button>
+    </form>
+
+    <div id="cardList" class="card-list"></div>
+    <p class="muted small">Cards are just labels — nothing is linked to a bank. Deleting a card keeps its subscriptions, they just become “No card”.</p>
+  </div>
+
+  <div class="dialog-foot">
+    <div class="spacer"></div>
+    <button type="button" class="btn" data-close>Done</button>
+  </div>
+</dialog>
+
+<!-- settings -->
+<dialog id="settingsDialog">
+  <div class="dialog-head">
+    <div>
+      <h2>Settings</h2>
+      <p class="muted small">Currency and backups.</p>
+    </div>
+    <button type="button" class="icon-btn" data-close aria-label="Close">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+
+  <div class="dialog-body">
+    <div class="field">
+      <label for="currencySelect">Currency</label>
+      <select id="currencySelect"></select>
+      <span class="hint">All subscriptions are counted in this currency. There's no conversion.</span>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="field">
+      <label>Backup</label>
+      <div class="backup-row">
+        <a class="btn" href="/api/export" download="subscriptions-backup.json">Export JSON</a>
+        <button type="button" class="btn" id="importBtn">Import JSON</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+      <span class="hint">Importing replaces everything currently stored.</span>
+    </div>
+  </div>
+
+  <div class="dialog-foot">
+    <div class="spacer"></div>
+    <button type="button" class="btn" data-close>Done</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="/app.js" type="module"></script>
+</body>
+</html>

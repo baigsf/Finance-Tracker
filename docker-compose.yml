@@ -1,0 +1,20 @@
+services:
+  subs:
+    build: .
+    container_name: subscriptions
+    restart: unless-stopped
+    ports:
+      # host:container — change the host port if 8090 is taken too,
+      # or set SUBS_PORT in a .env file next to this compose file.
+      - "${SUBS_PORT:-8090}:8080"
+    environment:
+      PORT: "8080"
+      DATA_DIR: /data
+      # Optional basic auth. Uncomment both to require a login.
+      # BASIC_AUTH_USER: me
+      # BASIC_AUTH_PASS: change-me
+    volumes:
+      - subs-data:/data
+
+volumes:
+  subs-data:
