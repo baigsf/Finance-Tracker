@@ -110,13 +110,10 @@ button {
   width: 46px;
   height: 46px;
   border-radius: 15px;
-  display: grid;
-  place-items: center;
-  font-size: 21px;
-  font-weight: 800;
-  color: #fff;
-  background: linear-gradient(140deg, #a78bfa, #7c3aed 55%, #4f46e5);
-  box-shadow: 0 10px 26px rgba(124, 58, 237, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  object-fit: cover;
+  background: #0d0f14;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .brand h1 {
