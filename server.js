@@ -179,9 +179,10 @@ async function serveStatic(res, pathname) {
   }
 
   const ext = path.extname(file).toLowerCase();
+  const revalidate = ext === '.html' || ext === '.js' || ext === '.css';
   res.writeHead(200, {
     'content-type': MIME[ext] || 'application/octet-stream',
-    'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+    'cache-control': revalidate ? 'no-cache' : 'public, max-age=86400',
   });
   res.end(data);
 }
