@@ -5,6 +5,10 @@ const CURRENCIES = [
 
 let S = { settings: { currency: 'USD' }, cards: [], subscriptions: [], quickLinks: [] };
 let view = { q: '', card: 'all', sort: 'renewal' };
+let calView = (() => {
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth(), selectedDay: null };
+})();
 let editingSubId = null;
 let editingQuickLinkId = null;
 let fmt = makeFormatter('USD');
@@ -44,10 +48,21 @@ const esc = (value) =>
 const centsToInput = (cents) => String((Number(cents) || 0) / 100);
 
 const monthShort = new Intl.DateTimeFormat(navigator.language || undefined, { month: 'short' });
+const monthLongFmt = new Intl.DateTimeFormat(navigator.language || undefined, { month: 'long' });
+const monthYearFmt = new Intl.DateTimeFormat(navigator.language || undefined, {
+  month: 'long', year: 'numeric',
+});
 const dateShortFmt = new Intl.DateTimeFormat(navigator.language || undefined, { month: 'short', day: 'numeric' });
 const dateFullFmt = new Intl.DateTimeFormat(navigator.language || undefined, {
   month: 'short', day: 'numeric', year: 'numeric',
 });
+
+const isoDay = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 function parseDay(value) {
   if (!value) return null;
@@ -450,31 +465,164 @@ async function deleteQuickLink(link) {
   });
 }
 
-function renderUpcoming() {
-  const el = $('#upcoming');
-  const items = renewalList().filter((item) => item.days <= 60).slice(0, 8);
+const safeHexColor = (color) => (/^#[0-9a-f]{6}$/i.test(color || '') ? color : '#8b5cf6');
 
-  if (!items.length) {
-    el.innerHTML = '<li class="panel-empty">Nothing renews in the next 60 days.</li>';
+function renewalsInMonth(year, month) {
+  const today = startOfToday();
+  const list = [];
+  for (const sub of activeSubs()) {
+    const anchor = parseDay(sub.nextRenewal);
+    if (!anchor) continue;
+    const monthsDiff = (year - anchor.getFullYear()) * 12 + (month - anchor.getMonth());
+    if (monthsDiff < 0) continue;
+    if (sub.cycle === 'yearly' && monthsDiff % 12 !== 0) continue;
+    const date = addMonthsClamped(anchor, monthsDiff);
+    if (date < today) continue;
+    list.push({ sub, date, days: daysBetween(today, date), key: isoDay(date) });
+  }
+  return list.sort((a, b) => a.date - b.date || a.sub.name.localeCompare(b.sub.name));
+}
+
+function upcomingItemHTML({ sub, date, days }) {
+  const card = cardOf(sub.cardId);
+  const cycle = sub.cycle === 'yearly' ? 'Yearly' : 'Monthly';
+  const meta = [cycle, card ? `${card.name}${card.last4 ? ` ••${card.last4}` : ''}` : 'No card'].join(' · ');
+  return `<li class="upcoming-item" data-sub-id="${esc(sub.id)}" title="Edit ${esc(sub.name)}">
+    <div class="date-badge${days <= 7 ? ' soon' : ''}">
+      <span>${monthShort.format(date).toUpperCase()}</span>
+      <strong>${date.getDate()}</strong>
+    </div>
+    <div class="u-main">
+      <span class="u-name"><span class="u-dot" style="background:${safeHexColor(sub.color)}"></span><span class="u-name-text">${esc(sub.name)}</span></span>
+      <span class="u-sub">${esc(meta)} · ${relativeDays(days)}</span>
+    </div>
+    <span class="u-amt">${money(sub.priceCents)}</span>
+  </li>`;
+}
+
+function renderUpcoming() {
+  const calEl = $('#upcomingCalendar');
+  const detailEl = $('#upcomingDetail');
+  const summaryEl = $('#upcomingSummary');
+
+  const today = startOfToday();
+  const todayKey = isoDay(today);
+  const minYear = today.getFullYear();
+  const minMonth = today.getMonth();
+
+  if (calView.year < minYear || (calView.year === minYear && calView.month < minMonth)) {
+    calView.year = minYear;
+    calView.month = minMonth;
+    calView.selectedDay = null;
+  }
+
+  const { year, month } = calView;
+  const isCurrentMonth = year === minYear && month === minMonth;
+  const monthStart = new Date(year, month, 1);
+  const firstWeekday = monthStart.getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const items = renewalsInMonth(year, month);
+  const monthTotal = items.reduce((sum, item) => sum + (item.sub.priceCents || 0), 0);
+  summaryEl.textContent = items.length
+    ? `${items.length} due · ${money(monthTotal)}`
+    : 'none due';
+
+  const byDay = new Map();
+  for (const item of items) {
+    const bucket = byDay.get(item.key);
+    if (bucket) bucket.push(item);
+    else byDay.set(item.key, [item]);
+  }
+
+  const weekdays = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const cells = [];
+  for (let i = 0; i < firstWeekday; i += 1) {
+    cells.push('<span class="cal-empty" aria-hidden="true"></span>');
+  }
+
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = new Date(year, month, day);
+    const key = isoDay(date);
+    const dayItems = byDay.get(key) || [];
+    const isToday = key === todayKey;
+    const isPast = date < today;
+    const isSelected = calView.selectedDay === key;
+    const isSoon = dayItems.length > 0 && dayItems[0].days <= 7;
+
+    const classes = ['cal-day'];
+    if (isToday) classes.push('is-today');
+    if (isPast) classes.push('is-past');
+    if (dayItems.length) classes.push('has-renewal');
+    if (isSoon) classes.push('is-soon');
+    if (isSelected) classes.push('is-selected');
+
+    const dots = dayItems.length
+      ? `<span class="cal-dots">${dayItems
+          .slice(0, 3)
+          .map(({ sub }) => `<span class="cal-dot" style="background:${safeHexColor(sub.color)}"></span>`)
+          .join('')}</span>`
+      : '';
+
+    const tip = dayItems.length
+      ? `${fmtDate(date)} — ${dayItems.map(({ sub }) => `${sub.name} (${money(sub.priceCents)})`).join(', ')}`
+      : fmtDate(date);
+
+    cells.push(`<button type="button" class="${classes.join(' ')}" data-cal-day="${key}" title="${esc(tip)}" aria-pressed="${isSelected ? 'true' : 'false'}">
+      <span class="cal-num">${day}</span>
+      ${dots}
+    </button>`);
+  }
+
+  calEl.innerHTML = `<div class="cal-nav">
+      <span class="cal-month">${esc(monthYearFmt.format(monthStart))}</span>
+      <div class="cal-nav-actions">
+        ${isCurrentMonth ? '' : '<button type="button" class="cal-today-btn" data-cal-nav="today">Today</button>'}
+        <button type="button" class="icon-btn cal-nav-btn" data-cal-nav="prev" ${isCurrentMonth ? 'disabled' : ''} aria-label="Previous month" title="Previous month">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <button type="button" class="icon-btn cal-nav-btn" data-cal-nav="next" aria-label="Next month" title="Next month">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="cal-weekdays">${weekdays.map((d) => `<span>${d}</span>`).join('')}</div>
+    <div class="cal-grid">${cells.join('')}</div>`;
+
+  const selectedDate = calView.selectedDay ? parseDay(calView.selectedDay) : null;
+  const hasSelectedInMonth = selectedDate
+    && selectedDate.getFullYear() === year
+    && selectedDate.getMonth() === month;
+
+  if (hasSelectedInMonth) {
+    const selectedItems = byDay.get(calView.selectedDay) || [];
+    const rel = selectedDate >= today ? ` · ${relativeDays(daysBetween(today, selectedDate))}` : '';
+    const head = `<div class="cal-detail-head">
+      <span>${esc(fmtDate(selectedDate))}${rel}</span>
+      <button type="button" class="cal-link-btn" data-cal-clear>All in ${esc(monthShort.format(monthStart))}</button>
+    </div>`;
+    const body = selectedItems.length
+      ? `<ul class="upcoming">${selectedItems.map(upcomingItemHTML).join('')}</ul>`
+      : `<p class="panel-empty cal-empty-msg">No renewals on ${esc(fmtDate(selectedDate))}.</p>`;
+    detailEl.innerHTML = head + body;
     return;
   }
 
-  el.innerHTML = items.map(({ sub, date, days }) => {
-    const card = cardOf(sub.cardId);
-    const cycle = sub.cycle === 'yearly' ? 'Yearly' : 'Monthly';
-    const meta = [cycle, card ? `${card.name}${card.last4 ? ` ••${card.last4}` : ''}` : 'No card'].join(' · ');
-    return `<li class="upcoming-item" data-sub-id="${esc(sub.id)}" title="Edit ${esc(sub.name)}">
-      <div class="date-badge${days <= 7 ? ' soon' : ''}">
-        <span>${monthShort.format(date).toUpperCase()}</span>
-        <strong>${date.getDate()}</strong>
-      </div>
-      <div class="u-main">
-        <span class="u-name">${esc(sub.name)}</span>
-        <span class="u-sub">${esc(meta)} · ${relativeDays(days)}</span>
-      </div>
-      <span class="u-amt">${money(sub.priceCents)}</span>
-    </li>`;
-  }).join('');
+  if (items.length) {
+    detailEl.innerHTML = `<ul class="upcoming">${items.map(upcomingItemHTML).join('')}</ul>`;
+    return;
+  }
+
+  const next = nextRenewal();
+  if (next && (next.date.getFullYear() !== year || next.date.getMonth() !== month)) {
+    detailEl.innerHTML = `<div class="cal-empty-row">
+      <span class="panel-empty cal-empty-msg">No renewals in ${esc(monthLongFmt.format(monthStart))}.</span>
+      <button type="button" class="cal-link-btn" data-cal-jump="${next.date.getFullYear()}-${next.date.getMonth()}">Next: ${esc(monthShort.format(next.date))} →</button>
+    </div>`;
+    return;
+  }
+
+  detailEl.innerHTML = `<p class="panel-empty cal-empty-msg">No upcoming renewals in ${esc(monthLongFmt.format(monthStart))}.</p>`;
 }
 
 function renderCardTotals() {
@@ -901,7 +1049,55 @@ function wire() {
     else if (btn.dataset.linkAct === 'delete') deleteQuickLink(link);
   });
 
-  $('#upcoming').addEventListener('click', (event) => {
+  $('#upcomingCalendar').addEventListener('click', (event) => {
+    const navBtn = event.target.closest('[data-cal-nav]');
+    if (navBtn && !navBtn.disabled) {
+      const action = navBtn.dataset.calNav;
+      const today = startOfToday();
+      if (action === 'today') {
+        calView.year = today.getFullYear();
+        calView.month = today.getMonth();
+      } else if (action === 'prev') {
+        const prev = new Date(calView.year, calView.month - 1, 1);
+        calView.year = prev.getFullYear();
+        calView.month = prev.getMonth();
+      } else if (action === 'next') {
+        const next = new Date(calView.year, calView.month + 1, 1);
+        calView.year = next.getFullYear();
+        calView.month = next.getMonth();
+      }
+      calView.selectedDay = null;
+      renderUpcoming();
+      return;
+    }
+
+    const dayBtn = event.target.closest('[data-cal-day]');
+    if (dayBtn) {
+      const key = dayBtn.dataset.calDay;
+      calView.selectedDay = calView.selectedDay === key ? null : key;
+      renderUpcoming();
+    }
+  });
+
+  $('#upcomingDetail').addEventListener('click', (event) => {
+    if (event.target.closest('[data-cal-clear]')) {
+      calView.selectedDay = null;
+      renderUpcoming();
+      return;
+    }
+
+    const jumpBtn = event.target.closest('[data-cal-jump]');
+    if (jumpBtn) {
+      const [y, m] = jumpBtn.dataset.calJump.split('-').map(Number);
+      if (Number.isFinite(y) && Number.isFinite(m)) {
+        calView.year = y;
+        calView.month = m;
+        calView.selectedDay = null;
+        renderUpcoming();
+      }
+      return;
+    }
+
     const item = event.target.closest('[data-sub-id]');
     if (!item) return;
     const sub = S.subscriptions.find((entry) => entry.id === item.dataset.subId);

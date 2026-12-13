@@ -7,7 +7,7 @@
 <title>Finance Tracker</title>
 <link rel="icon" type="image/svg+xml" href="/wallet.svg">
 <link rel="apple-touch-icon" href="/wallet.svg">
-<link rel="stylesheet" href="/styles.css?v=8">
+<link rel="stylesheet" href="/styles.css?v=9">
 </head>
 <body>
 
@@ -144,12 +144,13 @@
         <ul id="quickLinksList" class="quick-links"></ul>
       </section>
 
-      <section class="panel">
+      <section class="panel upcoming-panel">
         <div class="panel-head">
           <h2>Upcoming renewals</h2>
-          <span class="muted small">next 60 days</span>
+          <span class="muted small" id="upcomingSummary">this month</span>
         </div>
-        <ul id="upcoming" class="upcoming"></ul>
+        <div id="upcomingCalendar" class="cal"></div>
+        <div id="upcomingDetail" class="cal-detail"></div>
       </section>
 
       <section class="panel">
@@ -331,6 +332,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="/app.js?v=8" type="module"></script>
+<script src="/app.js?v=9" type="module"></script>
 </body>
 </html>

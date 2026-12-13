@@ -784,12 +784,25 @@ textarea {
 }
 
 .u-name {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13.5px;
   font-weight: 550;
+  min-width: 0;
+}
+
+.u-name-text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.u-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
 }
 
 .u-sub {
@@ -806,6 +819,226 @@ textarea {
   font-variant-numeric: tabular-nums;
   color: #d4d4d4;
   white-space: nowrap;
+}
+
+/* renewals calendar */
+
+.cal {
+  display: grid;
+  gap: 8px;
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cal-month {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.cal-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cal-today-btn {
+  height: 26px;
+  padding: 0 8px;
+  margin-right: 4px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.cal-today-btn:hover {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.cal-nav-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.cal-nav-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.cal-nav-btn:disabled:hover {
+  background: transparent;
+  color: var(--muted);
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted-2);
+  padding-bottom: 2px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-empty {
+  aspect-ratio: 1;
+}
+
+.cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.cal-day:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+.cal-day.is-past {
+  color: var(--muted-2);
+  opacity: 0.45;
+}
+
+.cal-day.is-today {
+  border-color: var(--border-strong);
+  color: var(--text);
+  font-weight: 650;
+}
+
+.cal-day.has-renewal {
+  background: var(--panel-2);
+  border-color: var(--border);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cal-day.has-renewal:hover {
+  background: var(--panel-3);
+  border-color: var(--border-strong);
+}
+
+.cal-day.is-soon {
+  background: rgba(251, 191, 36, 0.1);
+  border-color: rgba(251, 191, 36, 0.32);
+  color: #fcd77a;
+}
+
+.cal-day.is-soon:hover {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(251, 191, 36, 0.48);
+}
+
+.cal-day.is-selected {
+  background: var(--panel-3);
+  border-color: var(--text);
+  color: var(--text);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.cal-day.is-selected.is-soon {
+  border-color: var(--warn);
+  color: #fcd77a;
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.28);
+}
+
+.cal-num {
+  line-height: 1;
+}
+
+.cal-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 5px;
+}
+
+.cal-dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+}
+
+.cal-detail {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.cal-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cal-empty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cal-empty-msg {
+  padding: 4px 0 6px;
+}
+
+.cal-link-btn {
+  border: 0;
+  padding: 2px 6px;
+  margin-right: -6px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.cal-link-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .card-totals li {
