@@ -116,11 +116,12 @@ Open `http://localhost:8090`.
 ## Project files
 
 ```text
-server.js            zero-dependency Node server + JSON API
-public/index.html    single-page UI
-public/styles.css    styles
-public/app.js        client-side logic
-public/wallet.svg    app logo & icon
+server.js                     zero-dependency Node server + JSON API
+public/index.html             single-page UI
+public/styles.css             styles
+public/app.js                 client-side logic
+public/wallet.svg             app logo & SVG favicon
+public/apple-touch-icon.png   180×180 Apple touch icon (generated from wallet.svg)
 Dockerfile
 docker-compose.yml
 ```
