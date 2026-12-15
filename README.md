@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/dashboard.png" alt="Finance Tracker dashboard screenshot" width="100%">
+  <img src="docs/finance-tracker-dashboard.png" alt="Finance Tracker dashboard screenshot" width="100%">
 </p>
 
 ---

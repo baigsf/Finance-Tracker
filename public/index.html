@@ -170,7 +170,7 @@
   <form id="subForm" novalidate>
     <div class="dialog-head">
       <div>
-        <h2 id="subDialogTitle">Add subscription</h2>
+        <h2 id="subDialogTitle">Add bill</h2>
         <p class="muted small">Track what you pay, when, and on which card.</p>
       </div>
       <button type="button" class="icon-btn" data-close aria-label="Close">
@@ -247,7 +247,7 @@
       <button type="button" id="subDelete" class="btn ghost danger">Delete</button>
       <div class="spacer"></div>
       <button type="button" class="btn" data-close>Cancel</button>
-      <button type="submit" class="btn primary">Save subscription</button>
+      <button type="submit" class="btn primary">Save bill</button>
     </div>
   </form>
 </dialog>
@@ -257,7 +257,7 @@
   <div class="dialog-head">
     <div>
       <h2>Cards</h2>
-      <p class="muted small">Tag subscriptions with the card they're charged to.</p>
+      <p class="muted small">Tag bills with the card they're charged to.</p>
     </div>
     <button type="button" class="icon-btn" data-close aria-label="Close">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -273,7 +273,7 @@
     </form>
 
     <div id="cardList" class="card-list"></div>
-    <p class="muted small">Cards are just labels — nothing is linked to a bank. Deleting a card keeps its subscriptions, they just become “No card”.</p>
+    <p class="muted small">Cards are just labels — nothing is linked to a bank. Deleting a card keeps its bills, they just become “No card”.</p>
   </div>
 
   <div class="dialog-foot">
@@ -298,7 +298,7 @@
     <div class="field">
       <label for="currencySelect">Currency</label>
       <select id="currencySelect"></select>
-      <span class="hint">All subscriptions are counted in this currency. There's no conversion.</span>
+      <span class="hint">All bills are counted in this currency. There's no conversion.</span>
     </div>
 
     <div class="divider"></div>

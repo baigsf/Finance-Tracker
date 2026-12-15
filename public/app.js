@@ -695,7 +695,7 @@ function openSubDialog(sub = null, defaultCycle = 'monthly') {
   if (dialog.open) return;
 
   $('#subForm').reset();
-  $('#subDialogTitle').textContent = sub ? 'Edit subscription' : 'Add subscription';
+  $('#subDialogTitle').textContent = sub ? 'Edit bill' : 'Add bill';
   $('#subDelete').hidden = !sub;
   $('#subActive').checked = true;
   $('#subColor').value = '#8b5cf6';
@@ -726,7 +726,7 @@ async function saveSub(event) {
   event.preventDefault();
   const name = $('#subName').value.trim();
   if (!name) {
-    toast('Give the subscription a name');
+    toast('Give the bill a name');
     $('#subName').focus();
     return;
   }
@@ -749,7 +749,7 @@ async function saveSub(event) {
       : await api('POST', '/api/subscriptions', payload);
     $('#subDialog').close();
     render();
-    toast(editingSubId ? 'Subscription updated' : 'Subscription added');
+    toast(editingSubId ? 'Bill updated' : 'Bill added');
   });
 }
 
@@ -760,7 +760,7 @@ async function deleteSub(sub) {
     S = await api('DELETE', `/api/subscriptions/${sub.id}`);
     if ($('#subDialog').open) $('#subDialog').close();
     render();
-    toast('Subscription deleted');
+    toast('Bill deleted');
   });
 }
 
@@ -768,7 +768,7 @@ async function toggleSub(sub) {
   await run(async () => {
     S = await api('PUT', `/api/subscriptions/${sub.id}`, { ...sub, active: sub.active === false });
     render();
-    toast(sub.active === false ? 'Subscription resumed' : 'Subscription paused');
+    toast(sub.active === false ? 'Bill resumed' : 'Bill paused');
   });
 }
 
@@ -779,7 +779,7 @@ async function toggleSub(sub) {
 function renderCardsModal() {
   const list = $('#cardList');
   if (!S.cards.length) {
-    list.innerHTML = '<p class="panel-empty">No cards yet. Add one above to tag your subscriptions.</p>';
+    list.innerHTML = '<p class="panel-empty">No cards yet. Add one above to tag your bills.</p>';
     return;
   }
 
@@ -1137,7 +1137,7 @@ function wire() {
     const row = button.closest('.card-row');
     const card = S.cards.find((entry) => entry.id === row.dataset.id);
     if (!card) return;
-    if (!confirm(`Delete card “${card.name}”? Subscriptions on it will show as “No card”.`)) return;
+    if (!confirm(`Delete card “${card.name}”? Bills on it will show as “No card”.`)) return;
     await run(async () => {
       S = await api('DELETE', `/api/cards/${card.id}`);
       renderCardsModal();
@@ -1168,7 +1168,7 @@ function wire() {
       return;
     }
 
-    if (!confirm('Importing replaces all current cards and subscriptions. Continue?')) return;
+    if (!confirm('Importing replaces all current cards and bills. Continue?')) return;
 
     await run(async () => {
       S = await api('POST', '/api/import', { state: parsed });
