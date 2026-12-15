@@ -38,17 +38,17 @@ Open `http://localhost:8090` (the container listens on `8080` internally).
 To change the host port, edit the left side of the `ports:` mapping or add a `.env` file next to `docker-compose.yml`:
 
 ```sh
-SUBS_PORT=8095
+FINANCE_TRACKER_PORT=8095
 ```
 
-Data is stored in the `subs-data` Docker volume. Back it up anytime via **Settings → Export JSON** or by copying the volume.
+Data is stored in the `finance-tracker-data` Docker volume. Back it up anytime via **Settings → Export JSON** or by copying the volume.
 
 ### Behind Nginx Proxy Manager
 
 Keep ports `80`/`443` on NPM and add a Proxy Host:
 
 - **Forward Hostname / IP:** your Docker host's LAN IP (e.g. `192.168.1.50`)
-- **Forward Port:** `8090` (or your configured `SUBS_PORT`)
+- **Forward Port:** `8090` (or your configured `FINANCE_TRACKER_PORT`)
 - **Scheme:** `http`
 
 Attach your domain and SSL certificate as usual.
@@ -57,7 +57,7 @@ Attach your domain and SSL certificate as usual.
 
 ```sh
 docker build -t finance-tracker .
-docker run -d -p 8090:8080 -v subs-data:/data --name finance-tracker finance-tracker
+docker run -d -p 8090:8080 -v finance-tracker-data:/data --name finance-tracker finance-tracker
 ```
 
 ### Optional HTTP basic auth

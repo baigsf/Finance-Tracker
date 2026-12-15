@@ -14,7 +14,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 const BASIC_USER = process.env.BASIC_AUTH_USER || '';
 const BASIC_PASS = process.env.BASIC_AUTH_PASS || '';
-const SESSION_COOKIE = 'subs_session';
+const SESSION_COOKIE = 'finance_tracker_session';
 const SESSION_TTL_SEC = 60 * 60 * 24 * 30; // 30 days
 
 class HttpError extends Error {
@@ -485,7 +485,7 @@ async function handleApi(req, res, url, pathname) {
     const body = JSON.stringify(S, null, 2);
     res.writeHead(200, {
       'content-type': 'application/json; charset=utf-8',
-      'content-disposition': 'attachment; filename="subscriptions-backup.json"',
+      'content-disposition': 'attachment; filename="finance-tracker-backup.json"',
       'cache-control': 'no-store',
     });
     return res.end(body);
@@ -655,7 +655,7 @@ async function handle(req, res) {
 
   if (!isAuthorized(req)) {
     res.writeHead(401, {
-      'www-authenticate': 'Basic realm="Subscriptions", charset="UTF-8"',
+      'www-authenticate': 'Basic realm="Finance Tracker", charset="UTF-8"',
       'content-type': 'text/plain; charset=utf-8',
     });
     return res.end('Authentication required.\n');
@@ -681,6 +681,6 @@ const server = http.createServer((req, res) => {
 
 await load();
 server.listen(PORT, HOST, () => {
-  console.log(`Subscription tracker listening on http://${HOST}:${PORT}`);
+  console.log(`Finance Tracker listening on http://${HOST}:${PORT}`);
   console.log(`Data directory: ${DATA_DIR}`);
 });
