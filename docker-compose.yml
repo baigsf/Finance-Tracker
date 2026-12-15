@@ -2,6 +2,8 @@ services:
   finance-tracker:
     build: .
     container_name: finance-tracker
+    init: true
+    stop_grace_period: 3s
     restart: unless-stopped
     ports:
       # host:container — change the host port if 8090 is taken too,
@@ -15,6 +17,10 @@ services:
       # BASIC_AUTH_PASS: change-me
     volumes:
       - finance-tracker-data:/data
+    labels:
+      # Dozzle container icon (uses bundled Dashboard Icons names, e.g. wallos, actual-budget, firefly-iii)
+      - dev.dozzle.icon=wallos
+      - dev.dozzle.name=Finance Tracker
 
 volumes:
   finance-tracker-data:

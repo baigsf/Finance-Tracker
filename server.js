@@ -684,3 +684,25 @@ server.listen(PORT, HOST, () => {
   console.log(`Finance Tracker listening on http://${HOST}:${PORT}`);
   console.log(`Data directory: ${DATA_DIR}`);
 });
+
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Received ${signal}, shutting down...`);
+
+  const forceExit = setTimeout(() => process.exit(1), 2500);
+  forceExit.unref();
+
+  const closed = new Promise((resolve) => server.close(() => resolve()));
+  server.closeIdleConnections?.();
+
+  await Promise.allSettled([writeChain, authWriteChain]);
+  server.closeAllConnections?.();
+  await closed;
+
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+process.on('SIGINT', () => { void shutdown('SIGINT'); });
