@@ -17,6 +17,48 @@ const BASIC_PASS = process.env.BASIC_AUTH_PASS || '';
 const SESSION_COOKIE = 'finance_tracker_session';
 const SESSION_TTL_SEC = 60 * 60 * 24 * 30; // 30 days
 
+/* ------------------------------------------------------------------ */
+/* logging                                                             */
+/* ------------------------------------------------------------------ */
+
+const LOG_LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
+const LOG_LEVEL_NAME = (process.env.LOG_LEVEL || 'info').toLowerCase();
+const LOG_LEVEL = LOG_LEVELS[LOG_LEVEL_NAME] ?? LOG_LEVELS.info;
+const LOG_HEALTH = process.env.LOG_HEALTH === 'true';
+
+function formatMeta(meta) {
+  if (!meta) return '';
+  const parts = [];
+  for (const [k, v] of Object.entries(meta)) {
+    if (v === undefined || v === null || v === '') continue;
+    const text = String(v);
+    parts.push(/\s/.test(text) ? `${k}="${text.replace(/"/g, '\\"')}"` : `${k}=${text}`);
+  }
+  return parts.length ? ` ${parts.join(' ')}` : '';
+}
+
+function writeLog(level, message, meta) {
+  if (LOG_LEVELS[level] < LOG_LEVEL) return;
+  const line = `[${level.toUpperCase()}] ${message}${formatMeta(meta)}`;
+  if (level === 'error') console.error(line);
+  else if (level === 'warn') console.warn(line);
+  else console.log(line);
+}
+
+const log = {
+  debug: (msg, meta) => writeLog('debug', msg, meta),
+  info: (msg, meta) => writeLog('info', msg, meta),
+  warn: (msg, meta) => writeLog('warn', msg, meta),
+  error: (msg, meta) => writeLog('error', msg, meta),
+};
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  const addr = req.socket?.remoteAddress || '';
+  return addr.replace(/^::ffff:/, '');
+}
+
 class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -57,7 +99,8 @@ async function loadAuth() {
       users: Array.isArray(parsed?.users) ? parsed.users : [],
     };
   } catch (err) {
-    if (err.code !== 'ENOENT') console.error('Could not read auth file:', err.message);
+    if (err.code !== 'ENOENT') log.error('Failed to read auth file', { error: err.message });
+    else log.info('Auth file not found, initializing new auth store', { file: AUTH_FILE });
     AUTH = { secret: crypto.randomBytes(32).toString('hex'), users: [] };
     await saveAuth();
   }
@@ -71,7 +114,7 @@ function saveAuth() {
       await fsp.writeFile(tmp, json, 'utf8');
       await fsp.rename(tmp, AUTH_FILE);
     })
-    .catch((err) => console.error('Could not write auth file:', err.message));
+    .catch((err) => log.error('Failed to write auth file', { error: err.message }));
   return authWriteChain;
 }
 
@@ -88,7 +131,8 @@ async function load() {
       quickLinks: Array.isArray(parsed?.quickLinks) ? parsed.quickLinks : [],
     };
   } catch (err) {
-    if (err.code !== 'ENOENT') console.error('Could not read data file:', err.message);
+    if (err.code !== 'ENOENT') log.error('Failed to read data file', { error: err.message });
+    else log.info('Data file not found, initializing new data store', { file: DATA_FILE });
     S = { version: 1, settings: { currency: 'USD' }, cards: [], subscriptions: [], quickLinks: [] };
     await save();
   }
@@ -102,7 +146,7 @@ function save() {
       await fsp.writeFile(tmp, json, 'utf8');
       await fsp.rename(tmp, DATA_FILE);
     })
-    .catch((err) => console.error('Could not write data file:', err.message));
+    .catch((err) => log.error('Failed to write data file', { error: err.message }));
   return writeChain;
 }
 
@@ -404,6 +448,7 @@ async function handleAuthApi(req, res, action, method) {
     };
     AUTH.users.push(user);
     await saveAuth();
+    log.info('User registered', { user: user.username, ip: getClientIp(req) });
 
     const token = signSession(user);
     return sendJson(
@@ -420,9 +465,11 @@ async function handleAuthApi(req, res, action, method) {
     const password = typeof body?.password === 'string' ? body.password : '';
     const user = AUTH.users.find((u) => u.username.toLowerCase() === username.toLowerCase());
     if (!user || !verifyPassword(password, user)) {
+      log.warn('Login failed', { user: username || '(empty)', ip: getClientIp(req) });
       throw new HttpError(401, 'Invalid email/username or password');
     }
 
+    log.info('User logged in', { user: user.username, ip: getClientIp(req) });
     const token = signSession(user);
     return sendJson(
       res,
@@ -433,6 +480,8 @@ async function handleAuthApi(req, res, action, method) {
   }
 
   if (action === 'logout' && method === 'POST') {
+    const user = getSessionUser(req);
+    log.info('User logged out', { user: user?.username || 'anonymous', ip: getClientIp(req) });
     return sendJson(
       res,
       200,
@@ -475,13 +524,16 @@ async function handleApi(req, res, url, pathname) {
 
   if (resource === 'auth') return handleAuthApi(req, res, id, method);
 
-  if (!getSessionUser(req)) {
+  const sessionUser = getSessionUser(req);
+  if (!sessionUser) {
     throw new HttpError(401, 'Authentication required');
   }
+  const actor = sessionUser.username;
 
   if (resource === 'state' && method === 'GET') return sendJson(res, 200, S);
 
   if (resource === 'export' && method === 'GET') {
+    log.info('Backup exported', { user: actor, cards: S.cards.length, subscriptions: S.subscriptions.length, quickLinks: S.quickLinks.length });
     const body = JSON.stringify(S, null, 2);
     res.writeHead(200, {
       'content-type': 'application/json; charset=utf-8',
@@ -551,6 +603,7 @@ async function handleApi(req, res, url, pathname) {
 
     S = { version: 1, settings: { currency }, cards, subscriptions, quickLinks };
     await save();
+    log.info('Backup imported', { user: actor, currency, cards: cards.length, subscriptions: subscriptions.length, quickLinks: quickLinks.length });
     return sendJson(res, 200, S);
   }
 
@@ -558,6 +611,7 @@ async function handleApi(req, res, url, pathname) {
     const body = await readJson(req);
     if (/^[A-Z]{3}$/.test(body?.currency || '')) S.settings.currency = body.currency;
     await save();
+    log.info('Settings updated', { user: actor, currency: S.settings.currency });
     return sendJson(res, 200, S);
   }
 
@@ -566,6 +620,7 @@ async function handleApi(req, res, url, pathname) {
       const sub = normalizeSub(await readJson(req));
       S.subscriptions.push(sub);
       await save();
+      log.info('Subscription created', { user: actor, id: sub.id, name: sub.name });
       return sendJson(res, 201, S);
     }
     if (id) {
@@ -574,11 +629,13 @@ async function handleApi(req, res, url, pathname) {
       if (method === 'PUT') {
         S.subscriptions[index] = normalizeSub(await readJson(req), S.subscriptions[index]);
         await save();
+        log.info('Subscription updated', { user: actor, id, name: S.subscriptions[index].name });
         return sendJson(res, 200, S);
       }
       if (method === 'DELETE') {
-        S.subscriptions.splice(index, 1);
+        const [removed] = S.subscriptions.splice(index, 1);
         await save();
+        log.info('Subscription deleted', { user: actor, id, name: removed.name });
         return sendJson(res, 200, S);
       }
     }
@@ -589,6 +646,7 @@ async function handleApi(req, res, url, pathname) {
       const card = normalizeCard(await readJson(req));
       S.cards.push(card);
       await save();
+      log.info('Card created', { user: actor, id: card.id, name: card.name });
       return sendJson(res, 201, S);
     }
     if (id) {
@@ -597,14 +655,16 @@ async function handleApi(req, res, url, pathname) {
       if (method === 'PUT') {
         S.cards[index] = normalizeCard(await readJson(req), S.cards[index]);
         await save();
+        log.info('Card updated', { user: actor, id, name: S.cards[index].name });
         return sendJson(res, 200, S);
       }
       if (method === 'DELETE') {
-        S.cards.splice(index, 1);
+        const [removed] = S.cards.splice(index, 1);
         for (const sub of S.subscriptions) {
           if (sub.cardId === id) sub.cardId = null;
         }
         await save();
+        log.info('Card deleted', { user: actor, id, name: removed.name });
         return sendJson(res, 200, S);
       }
     }
@@ -615,6 +675,7 @@ async function handleApi(req, res, url, pathname) {
       const link = normalizeQuickLink(await readJson(req));
       S.quickLinks.push(link);
       await save();
+      log.info('Quick link created', { user: actor, id: link.id, name: link.name });
       return sendJson(res, 201, S);
     }
     if (id) {
@@ -623,11 +684,13 @@ async function handleApi(req, res, url, pathname) {
       if (method === 'PUT') {
         S.quickLinks[index] = normalizeQuickLink(await readJson(req), S.quickLinks[index]);
         await save();
+        log.info('Quick link updated', { user: actor, id, name: S.quickLinks[index].name });
         return sendJson(res, 200, S);
       }
       if (method === 'DELETE') {
-        S.quickLinks.splice(index, 1);
+        const [removed] = S.quickLinks.splice(index, 1);
         await save();
+        log.info('Quick link deleted', { user: actor, id, name: removed.name });
         return sendJson(res, 200, S);
       }
     }
@@ -666,32 +729,76 @@ async function handle(req, res) {
   return serveStatic(res, pathname);
 }
 
+const STATIC_ASSET_RE = /\.(css|js|svg|png|ico|webmanifest)$/i;
+
 const server = http.createServer((req, res) => {
+  const start = process.hrtime.bigint();
+  const method = req.method || 'GET';
+  const rawUrl = req.url || '/';
+  const pathname = rawUrl.split('?')[0];
+
+  res.on('finish', () => {
+    const status = res.statusCode;
+    const ms = (Number(process.hrtime.bigint() - start) / 1e6).toFixed(1);
+    const isHealth = pathname === '/api/health';
+    if (isHealth && status < 400 && !LOG_HEALTH) return;
+
+    const meta = {
+      status,
+      ms: `${ms}ms`,
+      ip: getClientIp(req),
+      user: getSessionUser(req)?.username,
+    };
+
+    if (status >= 500) log.error(`${method} ${pathname}`, meta);
+    else if (status >= 400) log.warn(`${method} ${pathname}`, meta);
+    else if (STATIC_ASSET_RE.test(pathname)) log.debug(`${method} ${pathname}`, meta);
+    else log.info(`${method} ${pathname}`, meta);
+  });
+
   handle(req, res).catch((err) => {
     if (err instanceof HttpError) {
       if (!res.headersSent) sendJson(res, err.status, { error: err.message });
       else res.end();
       return;
     }
-    console.error(err);
+    log.error('Unhandled request error', { method, path: pathname, error: err?.stack || err?.message || String(err) });
     if (!res.headersSent) sendJson(res, 500, { error: 'Internal server error' });
     else res.end();
   });
 });
 
+log.info('Starting Finance Tracker', {
+  node: process.version,
+  env: process.env.NODE_ENV || 'development',
+  dataDir: DATA_DIR,
+});
 await load();
+log.info('Loaded data store', {
+  cards: S.cards.length,
+  subscriptions: S.subscriptions.length,
+  quickLinks: S.quickLinks.length,
+  users: AUTH.users.length,
+  currency: S.settings.currency,
+});
 server.listen(PORT, HOST, () => {
-  console.log(`Finance Tracker listening on http://${HOST}:${PORT}`);
-  console.log(`Data directory: ${DATA_DIR}`);
+  log.info('Server listening', {
+    url: `http://${HOST}:${PORT}`,
+    basicAuth: BASIC_USER ? 'enabled' : 'disabled',
+    logLevel: LOG_LEVEL_NAME,
+  });
 });
 
 let shuttingDown = false;
 async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`Received ${signal}, shutting down...`);
+  log.info('Shutting down', { signal });
 
-  const forceExit = setTimeout(() => process.exit(1), 2500);
+  const forceExit = setTimeout(() => {
+    log.warn('Graceful shutdown timed out, forcing exit');
+    process.exit(1);
+  }, 2500);
   forceExit.unref();
 
   const closed = new Promise((resolve) => server.close(() => resolve()));
@@ -701,6 +808,7 @@ async function shutdown(signal) {
   server.closeAllConnections?.();
   await closed;
 
+  log.info('Shutdown complete');
   process.exit(0);
 }
 
