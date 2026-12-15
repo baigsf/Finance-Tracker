@@ -203,7 +203,7 @@ function renderHeader() {
   const monthly = active.reduce((sum, sub) => sum + monthlyCents(sub), 0);
   $('#brandSub').textContent = S.subscriptions.length
     ? `${active.length} active · ${money(monthly)}/mo`
-    : 'Monthly and yearly subscriptions, in one place';
+    : 'Monthly and yearly bills, in one place';
 }
 
 function renderStats() {
@@ -338,7 +338,7 @@ function subSectionHTML(title, cycle, items, isFiltered) {
     </div>
     ${items.length
       ? `<div class="sub-section-list">${items.map(subCardHTML).join('')}</div>`
-      : `<p class="sub-section-empty">No ${cycle} subscriptions yet.</p>`}
+      : `<p class="sub-section-empty">No ${cycle} bills yet.</p>`}
   </section>`;
 }
 
@@ -351,7 +351,7 @@ function renderSubs() {
   const list = filteredSubs();
   const isFiltered = Boolean(view.q.trim() || view.card !== 'all');
   if (S.subscriptions.length && !list.length) {
-    grid.innerHTML = '<p class="no-matches">No subscriptions match those filters.</p>';
+    grid.innerHTML = '<p class="no-matches">No bills match those filters.</p>';
     return;
   }
 
@@ -885,7 +885,7 @@ function setAuthMode(mode) {
 
   $('#authTitle').textContent = isRegister ? 'Create account' : 'Sign in';
   $('#authSubtitle').textContent = isRegister
-    ? 'Set up your account to keep your subscriptions private.'
+    ? 'Set up your account to keep your bills private.'
     : 'Enter your credentials to view your recurring spend.';
   $('#authSubmit').textContent = isRegister ? 'Create account' : 'Sign in';
   $('#authPassword').autocomplete = isRegister ? 'new-password' : 'current-password';
@@ -918,7 +918,7 @@ async function showApp(user) {
   } catch (err) {
     console.error(err);
     $('#brandSub').textContent = 'Could not load your data';
-    toast(err.message || 'Could not load subscriptions');
+    toast(err.message || 'Could not load bills');
   }
 }
 

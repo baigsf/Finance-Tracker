@@ -79,12 +79,12 @@
     <article class="stat">
       <span class="stat-label">Monthly spend</span>
       <strong class="stat-value" id="statMonthly">—</strong>
-      <span class="stat-sub">normalized across active subs</span>
+      <span class="stat-sub">normalized across active bills</span>
     </article>
     <article class="stat">
       <span class="stat-label">Yearly spend</span>
       <strong class="stat-value" id="statYearly">—</strong>
-      <span class="stat-sub">same subscriptions, annualized</span>
+      <span class="stat-sub">same bills, annualized</span>
     </article>
     <article class="stat">
       <span class="stat-label">Active</span>
@@ -105,13 +105,13 @@
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
           </svg>
-          <input id="search" type="search" placeholder="Search subscriptions" aria-label="Search subscriptions">
+          <input id="search" type="search" placeholder="Search bills" aria-label="Search bills">
         </div>
         <select id="cardFilter" aria-label="Filter by card">
           <option value="all">All cards</option>
           <option value="none">No card</option>
         </select>
-        <select id="sortBy" aria-label="Sort subscriptions">
+        <select id="sortBy" aria-label="Sort bills">
           <option value="renewal">Next renewal</option>
           <option value="price">Price: high to low</option>
           <option value="name">Name A–Z</option>
@@ -332,6 +332,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="/app.js?v=10" type="module"></script>
+<script src="/app.js?v=11" type="module"></script>
 </body>
 </html>
