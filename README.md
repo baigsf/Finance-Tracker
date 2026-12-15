@@ -94,7 +94,7 @@ Open `http://localhost:8090`.
 
 1. Create an account (or sign in) on first launch.
 2. Open **Cards** to add the cards you pay with (name, last 4 digits, and color).
-3. Click **+ Add subscription** to enter the name, price, billing cycle, next renewal date, card, category, and optional notes.
+3. Click **+ Add bills** to enter the name, price, billing cycle, next renewal date, card, category, and optional notes.
 4. Use the **Finance services** panel to add quick links to your banks, credit card portals, or other financial sites.
 5. Totals, upcoming renewals, and per-card monthly spend update automatically.
 
