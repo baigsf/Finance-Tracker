@@ -5,7 +5,7 @@
 <h1 align="center">Finance Tracker</h1>
 
 <p align="center">
-  A super simple, self-hosted way to track subscriptions and keep quick links to your financial services.<br>
+  A super simple, self-hosted way to track bills and keep quick links to your financial services.<br>
   No bank connections or tie-ins, just a simple bill monitor.
 </p>
 
