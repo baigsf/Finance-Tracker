@@ -1,5 +1,6 @@
 import http from 'node:http';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +12,7 @@ const DATA_FILE = path.join(DATA_DIR, 'data.json');
 const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
 const PORT = Number(process.env.PORT || 8090);
 const HOST = process.env.HOST || '0.0.0.0';
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
 
 const BASIC_USER = process.env.BASIC_AUTH_USER || '';
 const BASIC_PASS = process.env.BASIC_AUTH_PASS || '';
@@ -781,9 +783,20 @@ log.info('Loaded data store', {
   users: AUTH.users.length,
   currency: S.settings.currency,
 });
+function getLocalIp() {
+  for (const addrs of Object.values(os.networkInterfaces())) {
+    for (const addr of addrs || []) {
+      if (addr.family === 'IPv4' && !addr.internal) return addr.address;
+    }
+  }
+  return '127.0.0.1';
+}
+
 server.listen(PORT, HOST, () => {
+  const localUrl = `http://${HOST === '0.0.0.0' ? getLocalIp() : HOST}:${PORT}`;
   log.info('Server listening', {
-    url: `http://${HOST}:${PORT}`,
+    url: PUBLIC_URL || localUrl,
+    ...(PUBLIC_URL ? { container: localUrl } : {}),
     basicAuth: BASIC_USER ? 'enabled' : 'disabled',
     logLevel: LOG_LEVEL_NAME,
   });
