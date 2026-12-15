@@ -239,6 +239,12 @@ textarea {
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
+input,
+select {
+  height: 44px;
+  padding: 0 12px;
+}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--muted-2);
@@ -298,13 +304,16 @@ textarea {
 .stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 22px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .stat {
   position: relative;
-  padding: 18px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px 20px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--panel);
@@ -339,14 +348,18 @@ textarea {
 }
 
 .stat-sub {
+  display: block;
   font-size: 12.5px;
   color: var(--muted-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 20px;
+  gap: 16px;
   align-items: start;
 }
 
@@ -356,7 +369,7 @@ textarea {
 
 .side-col {
   display: grid;
-  gap: 20px;
+  gap: 16px;
   position: sticky;
   top: 20px;
 }
@@ -367,6 +380,7 @@ textarea {
 
 .toolbar {
   display: flex;
+  align-items: center;
   gap: 10px;
   margin-bottom: 16px;
   flex-wrap: wrap;
@@ -388,6 +402,7 @@ textarea {
 }
 
 .search input {
+  height: 42px;
   padding-left: 36px;
 }
 
@@ -395,6 +410,7 @@ textarea {
   flex: 0 0 auto;
   width: auto;
   min-width: 130px;
+  height: 42px;
 }
 
 /* ---------------------------------------------------------------- */
@@ -418,7 +434,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 2px 8px;
+  padding: 0 0 8px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -500,11 +516,11 @@ textarea {
 .sub {
   position: relative;
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr) auto auto;
+  grid-template-columns: 46px minmax(0, 1fr) minmax(96px, auto) 152px;
   align-items: center;
   gap: 14px;
-  padding: 12px 14px 12px 12px;
-  border-radius: 15px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--panel);
   transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
@@ -659,6 +675,7 @@ textarea {
 
 .sub-tools {
   display: flex;
+  justify-content: flex-end;
   gap: 2px;
 }
 
@@ -702,7 +719,7 @@ textarea {
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--panel);
-  padding: 16px 16px 12px;
+  padding: 18px;
 }
 
 .panel-head {
@@ -1180,7 +1197,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 6px 7px 10px;
+  padding: 7px 6px 7px 8px;
   text-decoration: none;
   border-radius: 11px;
 }
