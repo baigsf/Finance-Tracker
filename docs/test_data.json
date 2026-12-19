@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "settings": {
+    "currency": "USD"
+  },
+  "cards": [
+    {
+      "id": "card_rewards",
+      "name": "Rewards Visa",
+      "last4": "4821",
+      "color": "#3b82f6",
+      "issuer": "First National Bank"
+    },
+    {
+      "id": "card_travel",
+      "name": "Travel Card",
+      "last4": "9034",
+      "color": "#10b981",
+      "issuer": "Metro Bank"
+    },
+    {
+      "id": "card_checking",
+      "name": "Checking Debit",
+      "last4": "1176",
+      "color": "#f59e0b",
+      "issuer": "Summit Credit Union"
+    }
+  ],
+  "subscriptions": [
+    {
+      "id": "sub_streamflix",
+      "name": "StreamFlix",
+      "priceCents": 1599,
+      "cycle": "monthly",
+      "nextRenewal": "2026-01-05",
+      "cardId": "card_rewards",
+      "category": "Entertainment",
+      "notes": "Standard HD plan",
+      "color": "#ef4444",
+      "active": true,
+      "createdAt": "2026-01-01T12:00:00.000Z"
+    },
+    {
+      "id": "sub_cloudmusic",
+      "name": "CloudMusic",
+      "priceCents": 1099,
+      "cycle": "monthly",
+      "nextRenewal": "2026-01-12",
+      "cardId": "card_rewards",
+      "category": "Music",
+      "notes": "Individual plan",
+      "color": "#22c55e",
+      "active": true,
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    {
+      "id": "sub_drivevault",
+      "name": "DriveVault 2TB",
+      "priceCents": 999,
+      "cycle": "monthly",
+      "nextRenewal": "2026-01-18",
+      "cardId": "card_travel",
+      "category": "Storage",
+      "notes": "Cloud backup & photo storage",
+      "color": "#38bdf8",
+      "active": true,
+      "createdAt": "2026-01-03T12:00:00.000Z"
+    },
+    {
+      "id": "sub_aichat",
+      "name": "Nova AI Pro",
+      "priceCents": 2000,
+      "cycle": "monthly",
+      "nextRenewal": "2026-01-22",
+      "cardId": "card_travel",
+      "category": "AI",
+      "notes": "",
+      "color": "#8b5cf6",
+      "active": true,
+      "createdAt": "2026-01-04T12:00:00.000Z"
+    },
+    {
+      "id": "sub_fiber",
+      "name": "CityFiber Internet",
+      "priceCents": 6500,
+      "cycle": "monthly",
+      "nextRenewal": "2026-01-27",
+      "cardId": "card_checking",
+      "category": "Utilities",
+      "notes": "1 Gbps home internet",
+      "color": "#06b6d4",
+      "active": true,
+      "createdAt": "2026-01-05T12:00:00.000Z"
+    },
+    {
+      "id": "sub_passlock",
+      "name": "PassLock Family",
+      "priceCents": 5999,
+      "cycle": "yearly",
+      "nextRenewal": "2026-05-14",
+      "cardId": "card_rewards",
+      "category": "Privacy",
+      "notes": "Password manager annual renewal",
+      "color": "#6366f1",
+      "active": true,
+      "createdAt": "2026-01-06T12:00:00.000Z"
+    },
+    {
+      "id": "sub_notecraft",
+      "name": "NoteCraft Sync",
+      "priceCents": 4800,
+      "cycle": "yearly",
+      "nextRenewal": "2026-06-03",
+      "cardId": "card_travel",
+      "category": "Productivity",
+      "notes": "Cross-device markdown sync",
+      "color": "#a855f7",
+      "active": true,
+      "createdAt": "2026-01-07T12:00:00.000Z"
+    },
+    {
+      "id": "sub_domains",
+      "name": "Personal Domain",
+      "priceCents": 1200,
+      "cycle": "yearly",
+      "nextRenewal": "2026-09-20",
+      "cardId": "card_travel",
+      "category": "Domains",
+      "notes": "Annual .com registration",
+      "color": "#f97316",
+      "active": true,
+      "createdAt": "2026-01-08T12:00:00.000Z"
+    },
+    {
+      "id": "sub_newsdaily",
+      "name": "Daily Dispatch",
+      "priceCents": 799,
+      "cycle": "monthly",
+      "nextRenewal": "2026-01-15",
+      "cardId": "card_rewards",
+      "category": "News",
+      "notes": "Paused for now",
+      "color": "#64748b",
+      "active": false,
+      "createdAt": "2026-01-09T12:00:00.000Z"
+    }
+  ],
+  "quickLinks": [
+    {
+      "id": "ql_firstnational",
+      "name": "First National Bank",
+      "url": "https://firstnational.example.com/",
+      "createdAt": "2026-01-01T12:00:00.000Z"
+    },
+    {
+      "id": "ql_metrobank",
+      "name": "Metro Bank",
+      "url": "https://metrobank.example.com/",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    {
+      "id": "ql_summitcu",
+      "name": "Summit Credit Union",
+      "url": "https://summitcu.example.com/",
+      "createdAt": "2026-01-03T12:00:00.000Z"
+    },
+    {
+      "id": "ql_northstar",
+      "name": "Northstar Brokerage",
+      "url": "https://northstarinvest.example.com/",
+      "createdAt": "2026-01-04T12:00:00.000Z"
+    },
+    {
+      "id": "ql_clearview",
+      "name": "ClearView Retirement",
+      "url": "https://clearview401k.example.com/",
+      "createdAt": "2026-01-05T12:00:00.000Z"
+    }
+  ]
+}
