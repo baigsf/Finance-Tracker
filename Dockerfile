@@ -1,23 +1,33 @@
-FROM node:22-alpine
+# syntax=docker/dockerfile:1
 
-WORKDIR /app
+FROM golang:1.24-alpine AS builder
 
-ENV NODE_ENV=production \
-    PORT=8080 \
-    DATA_DIR=/data
+WORKDIR /src
 
-COPY package.json ./
-COPY server.js ./
+COPY go.mod ./
+COPY *.go ./
 COPY public ./public
 
-RUN mkdir -p /data && chown -R node:node /app /data
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/finance-tracker . && \
+    mkdir -p /data && chown 1000:1000 /data
 
-USER node
+FROM scratch
+
+ENV PORT=8080 \
+    DATA_DIR=/data
+
+COPY --from=builder /out/finance-tracker /finance-tracker
+COPY --from=builder --chown=1000:1000 /data /data
+
+USER 1000:1000
 
 VOLUME ["/data"]
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1
+STOPSIGNAL SIGTERM
 
-CMD ["node", "server.js"]
+HEALTHCHECK --interval=5s --timeout=2s --start-period=1s --retries=3 \
+  CMD ["/finance-tracker", "-healthcheck"]
+
+ENTRYPOINT ["/finance-tracker"]

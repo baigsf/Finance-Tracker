@@ -5,7 +5,7 @@
 <h1 align="center">Finance Tracker</h1>
 
 <p align="center">
-  A super simple, self-hosted way to track bills and keep quick links to your financial services.<br>
+  A super simple, blazing-fast, self-hosted way to track bills and keep quick links to your financial services.<br>
   No bank connections or tie-ins, just a simple bill monitor.
 </p>
 
@@ -23,14 +23,20 @@
 - **Upcoming renewals** — see what's due in the next 60 days, with renewal dates that roll forward automatically
 - **Pause & resume** — temporarily exclude a bill from totals and renewals without deleting it
 - **Search, filter & sort** — filter by card and sort by next renewal, price, name, or recently added
-- **Built-in sign-in** — simple local account login (plus optional HTTP basic auth)
+- **Built-in sign-in** — simple local account login (plus optional HTTP basic auth), 100% compatible with existing `data.json` & `auth.json` files
 - **Backup & restore** — export and import your entire setup as JSON
-- **Zero dependencies** — single currency setting, no build step, and plain JSON files on disk (`data.json` & `auth.json`)
+- **Zero-dependency Go binary** — single static binary with embedded & pre-compressed static assets, cached JSON responses, `FROM scratch` Docker image (~7 MB), and instant `docker compose up` / `down`
 
 ## Run with Docker
 
 ```sh
 docker compose up -d --build
+```
+
+Stop and remove the container cleanly:
+
+```sh
+docker compose down
 ```
 
 Open `http://localhost:8090` (the container listens on `8080` internally).
@@ -72,10 +78,17 @@ environment:
 
 ## Run locally (no Docker)
 
-Requires **Node 20+** and has zero npm dependencies:
+Requires **Go 1.24+** and has zero external dependencies:
 
 ```sh
-node server.js
+go run .
+```
+
+Or compile a single standalone binary (with all UI assets embedded):
+
+```sh
+go build -trimpath -ldflags="-s -w" -o finance-tracker .
+./finance-tracker
 ```
 
 Open `http://localhost:8090`.
@@ -87,8 +100,12 @@ Open `http://localhost:8090`.
 | `PORT` | `8090` | Port to listen on |
 | `HOST` | `0.0.0.0` | Bind address |
 | `DATA_DIR` | `./data` | Directory where `data.json` and `auth.json` are stored |
+| `PUBLIC_DIR` | *(embedded)* | Optional directory to serve static assets from disk instead of embedded assets |
+| `PUBLIC_URL` | *(empty)* | Optional public URL shown in startup logs |
 | `BASIC_AUTH_USER` | *(empty)* | Enables HTTP basic auth when set with `BASIC_AUTH_PASS` |
 | `BASIC_AUTH_PASS` | *(empty)* | Password for HTTP basic auth |
+| `LOG_LEVEL` | `info` | Logging verbosity (`debug`, `info`, `warn`, `error`) |
+| `LOG_HEALTH` | `false` | Set to `true` to log successful `/api/health` checks |
 
 ## Using it
 
@@ -116,12 +133,18 @@ Open `http://localhost:8090`.
 ## Project files
 
 ```text
-server.js                     zero-dependency Node server + JSON API
+main.go                       server entrypoint, built-in -healthcheck, graceful shutdown
+handlers.go                   HTTP router, auth/session cookies, JSON API, structured logger
+store.go                      in-memory state with cached JSON/gzip payloads & atomic disk writes
+static.go                     embedded & pre-compressed static asset server
+scrypt.go                     zero-dependency RFC 7914 scrypt (Node.js auth.json compatible)
+server_test.go                unit tests and HTTP benchmarks
+go.mod                        Go module (zero external dependencies)
 public/index.html             single-page UI
 public/styles.css             styles
 public/app.js                 client-side logic
 public/wallet.svg             app logo & SVG favicon
 public/apple-touch-icon.png   180×180 Apple touch icon (generated from wallet.svg)
-Dockerfile
-docker-compose.yml
+Dockerfile                    multi-stage Go build -> minimal FROM scratch image
+docker-compose.yml            fast Docker Compose setup
 ```

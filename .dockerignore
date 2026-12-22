@@ -1,9 +1,12 @@
-node_modules
-data
 .git
+.github
 .gitignore
+.DS_Store
+data
+docs
 Dockerfile
 docker-compose.yml
 README.md
 *.md
-.DS_Store
+*_test.go
+finance-tracker

@@ -3,7 +3,7 @@ services:
     build: .
     container_name: finance-tracker
     init: true
-    stop_grace_period: 3s
+    stop_grace_period: 2s
     restart: unless-stopped
     ports:
       # host:container — change the host port if 8090 is taken too,

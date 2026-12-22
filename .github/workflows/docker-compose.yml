@@ -1,11 +1,26 @@
-name: Docker Compose CI
+name: CI
 
 on:
   push:
   pull_request:
 
 jobs:
-  validate:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run unit tests
+        run: go test -race -v ./...
+
+  docker-compose:
     runs-on: ubuntu-latest
 
     steps:
