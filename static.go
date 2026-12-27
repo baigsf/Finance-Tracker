@@ -110,7 +110,9 @@ func (sh *StaticHandler) Serve(w http.ResponseWriter, r *http.Request, pathname 
 	}
 
 	rel := "index.html"
-	if pathname != "/" && pathname != "/login" {
+	if pathname == "/student-loans" || pathname == "/student-loans/" {
+		rel = "student-loans.html"
+	} else if pathname != "/" && pathname != "/login" {
 		rel = strings.TrimLeft(pathname, "/")
 		if strings.HasSuffix(rel, "/") {
 			rel += "index.html"

@@ -289,8 +289,8 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request, pathname stri
 
 	case "export":
 		if r.Method == http.MethodGet {
-			pretty, cards, subs, links := s.store.ExportPayload()
-			s.log.Info("Backup exported", "user", actor, "cards", cards, "subscriptions", subs, "quickLinks", links)
+			pretty, cards, subs, links, loans := s.store.ExportPayload()
+			s.log.Info("Backup exported", "user", actor, "cards", cards, "subscriptions", subs, "quickLinks", links, "studentLoans", loans)
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.Header().Set("Content-Disposition", `attachment; filename="finance-tracker-backup.json"`)
 			w.Header().Set("Cache-Control", "no-store")
@@ -306,11 +306,11 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request, pathname stri
 			if err != nil {
 				return err
 			}
-			compact, gz, currency, cards, subs, links, err := s.store.ImportState(raw)
+			compact, gz, currency, cards, subs, links, loans, err := s.store.ImportState(raw)
 			if err != nil {
 				return err
 			}
-			s.log.Info("Backup imported", "user", actor, "currency", currency, "cards", cards, "subscriptions", subs, "quickLinks", links)
+			s.log.Info("Backup imported", "user", actor, "currency", currency, "cards", cards, "subscriptions", subs, "quickLinks", links, "studentLoans", loans)
 			writeRawJSON(w, r, http.StatusOK, compact, gz)
 			return nil
 		}
@@ -441,6 +441,45 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request, pathname stri
 					return err
 				}
 				s.log.Info("Quick link deleted", "user", actor, "id", id, "name", removed.Name)
+				writeRawJSON(w, r, http.StatusOK, compact, gz)
+				return nil
+			}
+		}
+
+	case "student-loans":
+		if r.Method == http.MethodPost {
+			var in studentLoanInput
+			if err := readJSON(w, r, defaultMaxBody, &in); err != nil {
+				return err
+			}
+			loan, compact, gz, err := s.store.CreateStudentLoan(in)
+			if err != nil {
+				return err
+			}
+			s.log.Info("Student loan created", "user", actor, "id", loan.ID, "name", loan.Name)
+			writeRawJSON(w, r, http.StatusCreated, compact, gz)
+			return nil
+		}
+		if id != "" {
+			if r.Method == http.MethodPut {
+				var in studentLoanInput
+				if err := readJSON(w, r, defaultMaxBody, &in); err != nil {
+					return err
+				}
+				loan, compact, gz, err := s.store.UpdateStudentLoan(id, in)
+				if err != nil {
+					return err
+				}
+				s.log.Info("Student loan updated", "user", actor, "id", id, "name", loan.Name)
+				writeRawJSON(w, r, http.StatusOK, compact, gz)
+				return nil
+			}
+			if r.Method == http.MethodDelete {
+				removed, compact, gz, err := s.store.DeleteStudentLoan(id)
+				if err != nil {
+					return err
+				}
+				s.log.Info("Student loan deleted", "user", actor, "id", id, "name", removed.Name)
 				writeRawJSON(w, r, http.StatusOK, compact, gz)
 				return nil
 			}

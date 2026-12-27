@@ -59,11 +59,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	cards, subs, links, users, currency := store.Stats()
+	cards, subs, links, loans, users, currency := store.Stats()
 	logger.Info("Loaded data store",
 		"cards", cards,
 		"subscriptions", subs,
 		"quickLinks", links,
+		"studentLoans", loans,
 		"users", users,
 		"currency", currency,
 	)

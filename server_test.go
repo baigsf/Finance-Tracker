@@ -333,9 +333,9 @@ func TestAuthAndFullCRUDFlow(t *testing.T) {
 	if err := reloaded.Load(); err != nil {
 		t.Fatalf("reloaded.Load: %v", err)
 	}
-	cards, subs, links, users, cur := reloaded.Stats()
-	if cards != 3 || subs != 9 || links != 5 || users != 1 || cur != "USD" {
-		t.Fatalf("reloaded mismatch: cards=%d subs=%d links=%d users=%d cur=%s", cards, subs, links, users, cur)
+	cards, subs, links, loans, users, cur := reloaded.Stats()
+	if cards != 3 || subs != 9 || links != 5 || loans != 0 || users != 1 || cur != "USD" {
+		t.Fatalf("reloaded mismatch: cards=%d subs=%d links=%d loans=%d users=%d cur=%s", cards, subs, links, loans, users, cur)
 	}
 }
 
@@ -395,7 +395,7 @@ func BenchmarkGetState(b *testing.B) {
 	user, _ := store.RegisterUser("bench", "benchpass")
 	token := srv.signSession(user)
 	sample, _ := os.ReadFile(filepath.Join("docs", "test_data.json"))
-	_, _, _, _, _, _, _ = store.ImportState(sample)
+	_, _, _, _, _, _, _, _ = store.ImportState(sample)
 
 	req := httptest.NewRequest("GET", "/api/state", nil)
 	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token})

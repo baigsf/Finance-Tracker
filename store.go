@@ -63,12 +63,29 @@ type QuickLink struct {
 	CreatedAt string `json:"createdAt"`
 }
 
+type StudentLoan struct {
+	ID                   string  `json:"id"`
+	Name                 string  `json:"name"`
+	Servicer             string  `json:"servicer"`
+	LoanType             string  `json:"loanType"`
+	BalanceCents         int     `json:"balanceCents"`
+	OriginalBalanceCents int     `json:"originalBalanceCents"`
+	InterestRate         float64 `json:"interestRate"`
+	MonthlyPaymentCents  int     `json:"monthlyPaymentCents"`
+	DueDate              *string `json:"dueDate"`
+	Status               string  `json:"status"`
+	Notes                string  `json:"notes"`
+	Color                string  `json:"color"`
+	CreatedAt            string  `json:"createdAt"`
+}
+
 type State struct {
 	Version       int            `json:"version"`
 	Settings      Settings       `json:"settings"`
 	Cards         []Card         `json:"cards"`
 	Subscriptions []Subscription `json:"subscriptions"`
 	QuickLinks    []QuickLink    `json:"quickLinks"`
+	StudentLoans  []StudentLoan  `json:"studentLoans"`
 }
 
 type AuthUser struct {
@@ -119,6 +136,22 @@ type quickLinkInput struct {
 	CreatedAt json.RawMessage `json:"createdAt"`
 }
 
+type studentLoanInput struct {
+	ID                   json.RawMessage `json:"id"`
+	Name                 json.RawMessage `json:"name"`
+	Servicer             json.RawMessage `json:"servicer"`
+	LoanType             json.RawMessage `json:"loanType"`
+	BalanceCents         json.RawMessage `json:"balanceCents"`
+	OriginalBalanceCents json.RawMessage `json:"originalBalanceCents"`
+	InterestRate         json.RawMessage `json:"interestRate"`
+	MonthlyPaymentCents  json.RawMessage `json:"monthlyPaymentCents"`
+	DueDate              json.RawMessage `json:"dueDate"`
+	Status               json.RawMessage `json:"status"`
+	Notes                json.RawMessage `json:"notes"`
+	Color                json.RawMessage `json:"color"`
+	CreatedAt            json.RawMessage `json:"createdAt"`
+}
+
 type Store struct {
 	dataDir  string
 	dataFile string
@@ -155,6 +188,7 @@ func NewStore(dataDir string, logger *Logger) *Store {
 			Cards:         []Card{},
 			Subscriptions: []Subscription{},
 			QuickLinks:    []QuickLink{},
+			StudentLoans:  []StudentLoan{},
 		},
 		auth: AuthData{
 			Users: []AuthUser{},
@@ -238,6 +272,7 @@ func (s *Store) loadData() error {
 			Cards:         []Card{},
 			Subscriptions: []Subscription{},
 			QuickLinks:    []QuickLink{},
+			StudentLoans:  []StudentLoan{},
 		}
 		s.rebuildStateCacheLocked()
 		s.mu.Unlock()
@@ -254,6 +289,7 @@ func (s *Store) loadData() error {
 			Cards:         []Card{},
 			Subscriptions: []Subscription{},
 			QuickLinks:    []QuickLink{},
+			StudentLoans:  []StudentLoan{},
 		}
 		s.rebuildStateCacheLocked()
 		s.mu.Unlock()
@@ -273,6 +309,9 @@ func (s *Store) loadData() error {
 	if parsed.QuickLinks == nil {
 		parsed.QuickLinks = []QuickLink{}
 	}
+	if parsed.StudentLoans == nil {
+		parsed.StudentLoans = []StudentLoan{}
+	}
 
 	s.mu.Lock()
 	s.state = State{
@@ -281,6 +320,7 @@ func (s *Store) loadData() error {
 		Cards:         parsed.Cards,
 		Subscriptions: parsed.Subscriptions,
 		QuickLinks:    parsed.QuickLinks,
+		StudentLoans:  parsed.StudentLoans,
 	}
 	s.rebuildStateCacheLocked()
 	s.mu.Unlock()
@@ -363,21 +403,23 @@ func (s *Store) StatePayload() (compact, gz []byte) {
 	return compact, gz
 }
 
-func (s *Store) ExportPayload() (pretty []byte, cards, subs, links int) {
+func (s *Store) ExportPayload() (pretty []byte, cards, subs, links, loans int) {
 	s.mu.RLock()
 	pretty = s.prettyJSON
 	cards = len(s.state.Cards)
 	subs = len(s.state.Subscriptions)
 	links = len(s.state.QuickLinks)
+	loans = len(s.state.StudentLoans)
 	s.mu.RUnlock()
-	return pretty, cards, subs, links
+	return pretty, cards, subs, links, loans
 }
 
-func (s *Store) Stats() (cards, subs, links, users int, currency string) {
+func (s *Store) Stats() (cards, subs, links, loans, users int, currency string) {
 	s.mu.RLock()
 	cards = len(s.state.Cards)
 	subs = len(s.state.Subscriptions)
 	links = len(s.state.QuickLinks)
+	loans = len(s.state.StudentLoans)
 	currency = s.state.Settings.Currency
 	s.mu.RUnlock()
 
@@ -728,25 +770,93 @@ func (s *Store) DeleteQuickLink(id string) (removed QuickLink, compact, gz []byt
 	return removed, compact, gz, nil
 }
 
+func (s *Store) CreateStudentLoan(in studentLoanInput) (loan StudentLoan, compact, gz []byte, err error) {
+	loan, err = normalizeStudentLoan(in, nil, false)
+	if err != nil {
+		return StudentLoan{}, nil, nil, err
+	}
+	s.mu.Lock()
+	s.state.StudentLoans = append(s.state.StudentLoans, loan)
+	s.rebuildStateCacheLocked()
+	compact, gz = s.compactJSON, s.compactGzip
+	s.mu.Unlock()
+
+	_ = s.persistData()
+	return loan, compact, gz, nil
+}
+
+func (s *Store) UpdateStudentLoan(id string, in studentLoanInput) (loan StudentLoan, compact, gz []byte, err error) {
+	s.mu.Lock()
+	idx := -1
+	for i := range s.state.StudentLoans {
+		if s.state.StudentLoans[i].ID == id {
+			idx = i
+			break
+		}
+	}
+	if idx == -1 {
+		s.mu.Unlock()
+		return StudentLoan{}, nil, nil, httpErr(404, "Student loan not found")
+	}
+	existing := s.state.StudentLoans[idx]
+	loan, err = normalizeStudentLoan(in, &existing, false)
+	if err != nil {
+		s.mu.Unlock()
+		return StudentLoan{}, nil, nil, err
+	}
+	s.state.StudentLoans[idx] = loan
+	s.rebuildStateCacheLocked()
+	compact, gz = s.compactJSON, s.compactGzip
+	s.mu.Unlock()
+
+	_ = s.persistData()
+	return loan, compact, gz, nil
+}
+
+func (s *Store) DeleteStudentLoan(id string) (removed StudentLoan, compact, gz []byte, err error) {
+	s.mu.Lock()
+	idx := -1
+	for i := range s.state.StudentLoans {
+		if s.state.StudentLoans[i].ID == id {
+			idx = i
+			break
+		}
+	}
+	if idx == -1 {
+		s.mu.Unlock()
+		return StudentLoan{}, nil, nil, httpErr(404, "Student loan not found")
+	}
+	removed = s.state.StudentLoans[idx]
+	s.state.StudentLoans = append(s.state.StudentLoans[:idx], s.state.StudentLoans[idx+1:]...)
+	s.rebuildStateCacheLocked()
+	compact, gz = s.compactJSON, s.compactGzip
+	s.mu.Unlock()
+
+	_ = s.persistData()
+	return removed, compact, gz, nil
+}
+
 type importEnvelope struct {
 	State         json.RawMessage `json:"state"`
 	Settings      json.RawMessage `json:"settings"`
 	Cards         json.RawMessage `json:"cards"`
 	Subscriptions json.RawMessage `json:"subscriptions"`
 	QuickLinks    json.RawMessage `json:"quickLinks"`
+	StudentLoans  json.RawMessage `json:"studentLoans"`
 }
 
 type importBody struct {
-	Settings      *Settings         `json:"settings"`
-	Cards         []cardInput       `json:"cards"`
-	Subscriptions []subInput        `json:"subscriptions"`
-	QuickLinks    []quickLinkInput  `json:"quickLinks"`
+	Settings      *Settings          `json:"settings"`
+	Cards         []cardInput        `json:"cards"`
+	Subscriptions []subInput         `json:"subscriptions"`
+	QuickLinks    []quickLinkInput   `json:"quickLinks"`
+	StudentLoans  []studentLoanInput `json:"studentLoans"`
 }
 
-func (s *Store) ImportState(raw []byte) (compact, gz []byte, currency string, cardCount, subCount, linkCount int, err error) {
+func (s *Store) ImportState(raw []byte) (compact, gz []byte, currency string, cardCount, subCount, linkCount, loanCount int, err error) {
 	var env importEnvelope
 	if err := json.Unmarshal(raw, &env); err != nil {
-		return nil, nil, "", 0, 0, 0, httpErr(400, "Invalid JSON body")
+		return nil, nil, "", 0, 0, 0, 0, httpErr(400, "Invalid JSON body")
 	}
 
 	target := raw
@@ -756,7 +866,7 @@ func (s *Store) ImportState(raw []byte) (compact, gz []byte, currency string, ca
 
 	var incoming importBody
 	if err := json.Unmarshal(target, &incoming); err != nil || incoming.Cards == nil || incoming.Subscriptions == nil {
-		return nil, nil, "", 0, 0, 0, httpErr(400, "Invalid backup file")
+		return nil, nil, "", 0, 0, 0, 0, httpErr(400, "Invalid backup file")
 	}
 
 	cards := make([]Card, 0, len(incoming.Cards))
@@ -801,6 +911,20 @@ func (s *Store) ImportState(raw []byte) (compact, gz []byte, currency string, ca
 		links = append(links, link)
 	}
 
+	loans := make([]StudentLoan, 0, len(incoming.StudentLoans))
+	loanIDs := make(map[string]struct{}, len(incoming.StudentLoans))
+	for _, item := range incoming.StudentLoans {
+		loan, normErr := normalizeStudentLoan(item, nil, true)
+		if normErr != nil {
+			continue
+		}
+		if _, dup := loanIDs[loan.ID]; dup {
+			loan.ID = uid()
+		}
+		loanIDs[loan.ID] = struct{}{}
+		loans = append(loans, loan)
+	}
+
 	s.mu.Lock()
 	currency = s.state.Settings.Currency
 	if currency == "" {
@@ -816,13 +940,14 @@ func (s *Store) ImportState(raw []byte) (compact, gz []byte, currency string, ca
 		Cards:         cards,
 		Subscriptions: subs,
 		QuickLinks:    links,
+		StudentLoans:  loans,
 	}
 	s.rebuildStateCacheLocked()
 	compact, gz = s.compactJSON, s.compactGzip
 	s.mu.Unlock()
 
 	_ = s.persistData()
-	return compact, gz, currency, len(cards), len(subs), len(links), nil
+	return compact, gz, currency, len(cards), len(subs), len(links), len(loans), nil
 }
 
 /* ------------------------------------------------------------------ */
@@ -1000,6 +1125,111 @@ func normalizeQuickLink(in quickLinkInput, existing *QuickLink, keepID bool) (Qu
 		URL:       parsed.String(),
 		CreatedAt: createdAt,
 	}, nil
+}
+
+func normalizeStudentLoan(in studentLoanInput, existing *StudentLoan, keepID bool) (StudentLoan, error) {
+	name := trimRunes(rawString(in.Name), 80)
+	if name == "" {
+		return StudentLoan{}, httpErr(400, "Loan name is required")
+	}
+
+	servicer := trimRunes(rawString(in.Servicer), 60)
+
+	loanType := "unsubsidized"
+	if strings.EqualFold(strings.TrimSpace(rawString(in.LoanType)), "subsidized") {
+		loanType = "subsidized"
+	}
+
+	balanceCents := normalizePriceCents(in.BalanceCents)
+	originalBalanceCents := normalizePriceCents(in.OriginalBalanceCents)
+	interestRate := normalizeInterestRate(in.InterestRate)
+	monthlyPaymentCents := normalizePriceCents(in.MonthlyPaymentCents)
+
+	var dueDate *string
+	if dd := rawString(in.DueDate); isISODate(dd) {
+		dueDate = &dd
+	}
+
+	status := normalizeLoanStatus(rawString(in.Status))
+
+	id := ""
+	if existing != nil && existing.ID != "" {
+		id = existing.ID
+	} else if keepID {
+		id = trimRunes(rawString(in.ID), 64)
+	}
+	if id == "" {
+		id = uid()
+	}
+
+	color := rawString(in.Color)
+	if !isHexColor(color) {
+		if loanType == "subsidized" {
+			color = "#34d399"
+		} else {
+			color = defaultColor
+		}
+	}
+
+	createdAt := ""
+	if existing != nil && existing.CreatedAt != "" {
+		createdAt = existing.CreatedAt
+	} else if keepID {
+		createdAt = trimRunes(rawString(in.CreatedAt), 64)
+	}
+	if createdAt == "" {
+		createdAt = nowISO()
+	}
+
+	return StudentLoan{
+		ID:                   id,
+		Name:                 name,
+		Servicer:             servicer,
+		LoanType:             loanType,
+		BalanceCents:         balanceCents,
+		OriginalBalanceCents: originalBalanceCents,
+		InterestRate:         interestRate,
+		MonthlyPaymentCents:  monthlyPaymentCents,
+		DueDate:              dueDate,
+		Status:               status,
+		Notes:                trimRunes(rawString(in.Notes), 1000),
+		Color:                color,
+		CreatedAt:            createdAt,
+	}, nil
+}
+
+func normalizeInterestRate(raw json.RawMessage) float64 {
+	if len(raw) == 0 {
+		return 0
+	}
+	var f float64
+	if err := json.Unmarshal(raw, &f); err != nil {
+		var s string
+		if err2 := json.Unmarshal(raw, &s); err2 != nil {
+			return 0
+		}
+		parsed, err3 := strconv.ParseFloat(strings.TrimSpace(s), 64)
+		if err3 != nil {
+			return 0
+		}
+		f = parsed
+	}
+	if math.IsNaN(f) || math.IsInf(f, 0) || f < 0 {
+		return 0
+	}
+	if f > 100 {
+		return 100
+	}
+	return math.Round(f*1000) / 1000
+}
+
+func normalizeLoanStatus(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "in_school", "grace", "deferment", "forbearance", "paid_off", "repayment":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return "repayment"
+	}
 }
 
 func rawString(raw json.RawMessage) string {
